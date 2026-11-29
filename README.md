@@ -7,8 +7,8 @@ An independent specification for annotating IFML models with acceptance criteria
 The intended use is to create a YAML file that is structured according to the referred `buildingblocks` JSON schema:
 
 ```yml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.2.2/buildingblocks_schema.json
-buildingblocks: 0.2.2
+# yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.3.0/buildingblocks_schema.json
+buildingblocks: 0.3.0
 info:
   title: Product Catalog UI Specification
 components:
