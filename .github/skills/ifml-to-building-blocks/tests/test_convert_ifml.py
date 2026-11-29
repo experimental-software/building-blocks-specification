@@ -10,6 +10,9 @@ import zlib
 
 import sys
 
+import jsonschema
+import yaml
+
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
@@ -23,6 +26,130 @@ def diagram(cells: str) -> str:
 
 
 class ConvertIfmlTests(unittest.TestCase):
+    def convert_and_validate(self, path):
+        output, omissions = convert_ifml.convert(path)
+        schema = json.loads(convert_ifml.SCHEMA.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator(schema).validate(yaml.safe_load(output))
+        return output, omissions
+
+    def test_mad_lib_event_flows_generate_valid_yaml(self):
+        source = diagram("""
+          <mxCell id="form" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="form-header" parent="form" vertex="1" value="Mad Lib"/>
+          <mxCell id="form-body" parent="form" vertex="1" style="swimlane;"/>
+          <mxCell id="noun" parent="form-body" vertex="1" value="«Input» Noun" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="verb" parent="form-body" vertex="1" value="«Input» Verb" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="adjective" parent="form-body" vertex="1" value="«Input» Adjective" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="adverb" parent="form-body" vertex="1" value="«Input» Adverb" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="submit" parent="form-body" vertex="1" value="«Button» Submit" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="result" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="result-header" parent="result" vertex="1" value="«Modal» Result"/>
+          <mxCell id="result-body" parent="result" vertex="1" style="swimlane;"/>
+          <mxCell id="message" parent="result-body" vertex="1" value="«Text» Message" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="close" parent="result-body" vertex="1" value="«Button» Close" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="calculate" parent="1" vertex="1" value="Calculate story" style="shape=hexagon;"/>
+          <mxCell id="flow1" parent="1" edge="1" source="submit" target="calculate" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="flow2" parent="1" edge="1" source="calculate" target="result-body" style="startArrow=oval;endArrow=block;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "mad-lib.drawio"
+            output_path = Path(temp_dir) / "mad-lib.yml"
+            path.write_text(source, encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT_DIR / "convert_ifml.py"), str(path), str(output_path)],
+                capture_output=True, text=True, check=True,
+            )
+            document = yaml.safe_load(output_path.read_text(encoding="utf-8"))
+
+        schema = json.loads(convert_ifml.SCHEMA.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        jsonschema.Draft202012Validator(schema).validate(document)
+        self.assertEqual(result.stderr, "")
+        form, modal = document["components"]
+        submit = next(child for child in form["children"] if child["name"] == "Submit")
+        self.assertEqual(submit["events"], [{"target": "calculateStory"}])
+        self.assertEqual(modal["id"], "result")
+        self.assertEqual(document["actions"], [{
+            "name": "Calculate story", "id": "calculateStory", "events": [{"target": "result"}]
+        }])
+        for component in [form, *form["children"], *modal["children"]]:
+            self.assertNotIn("id", component)
+
+    def test_unique_target_ids_and_unresolved_or_unsupported_flows(self):
+        source = diagram("""
+          <mxCell id="source" parent="1" vertex="1" value="«Button» Go" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="a" parent="1" vertex="1" value="Same name" style="shape=hexagon;"/>
+          <mxCell id="b" parent="1" vertex="1" value="Same name" style="shape=hexagon;"/>
+          <mxCell id="c" parent="1" vertex="1" value="Same name 2" style="shape=hexagon;"/>
+          <mxCell id="d" parent="1" vertex="1" value="Same name" style="shape=hexagon;"/>
+          <mxCell id="e1" parent="1" edge="1" source="source" target="a" value="Click" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e2" parent="1" edge="1" source="source" target="b" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e3" parent="1" edge="1" source="source" target="c" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e4" parent="1" edge="1" source="source" target="d" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e5" parent="1" edge="1" source="source" target="a" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e6" parent="1" edge="1" source="source" target="missing" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e7" parent="1" edge="1" source="source" target="source" style="dashed=1;endArrow=classic;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+        document = yaml.safe_load(output)
+        self.assertEqual([action["id"] for action in document["actions"]],
+                         ["sameName", "sameName2", "sameName22", "sameName3"])
+        self.assertEqual(document["components"][0]["events"], [
+            {"name": "Click", "target": "sameName"},
+            {"target": "sameName2"}, {"target": "sameName22"},
+            {"target": "sameName3"}, {"target": "sameName"},
+        ])
+        self.assertNotIn("id", document["components"][0])
+        self.assertEqual(len(omissions), 2)
+        self.assertIn("could not be resolved", omissions[0]["reason"])
+        self.assertIn("not a supported event flow", omissions[1]["reason"])
+
+    def test_target_ids_are_unique_across_diagram_pages(self):
+        page = """<mxGraphModel><root>
+          <mxCell id="0"/><mxCell id="1" parent="0"/>
+          <mxCell id="source" parent="1" vertex="1" value="«Button» Go" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="target" parent="1" vertex="1" value="Calculate story" style="shape=hexagon;"/>
+          <mxCell id="flow" parent="1" edge="1" source="source" target="target" style="startArrow=oval;endArrow=block;"/>
+        </root></mxGraphModel>"""
+        source = f"<mxfile><diagram>{page}</diagram><diagram>{page}</diagram></mxfile>"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "pages.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+        document = yaml.safe_load(output)
+        self.assertEqual([action["id"] for action in document["actions"]],
+                         ["calculateStory", "calculateStory2"])
+        self.assertEqual([item["events"][0]["target"] for item in document["components"]],
+                         ["calculateStory", "calculateStory2"])
+        self.assertEqual(omissions, [])
+
+    def test_target_id_normalizes_capitals_and_non_word_names(self):
+        used_ids = set()
+        self.assertEqual(convert_ifml._target_id("CREATE story", used_ids), "createStory")
+        self.assertEqual(convert_ifml._target_id("123 choices", used_ids), "component123Choices")
+        self.assertEqual(convert_ifml._target_id("!!!", used_ids), "component")
+        self.assertEqual(convert_ifml._target_id("???", used_ids), "component2")
+
+    def test_required_properties_for_container_are_not_invented(self):
+        source = diagram("""
+          <mxCell id="select" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="header" parent="select" vertex="1" value="«Select» Choice"/>
+          <mxCell id="body" parent="select" vertex="1" style="swimlane;"/>
+          <mxCell id="child" parent="body" vertex="1" value="«Button» Go" style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="flow" parent="1" edge="1" source="child" target="body" style="startArrow=oval;endArrow=block;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+        self.assertEqual(yaml.safe_load(output)["components"], [{"type": "Button", "name": "Go"}])
+        self.assertEqual(len(omissions), 2)
+        self.assertIn("requires schema properties", omissions[0]["reason"])
+        self.assertIn("could not be resolved", omissions[1]["reason"])
+
     def test_schema_version_and_directive_follow_schema_id(self):
         tagged_url = "https://example.com/refs/tags/1.2.3/buildingblocks_schema.json"
         snapshot_url = "https://example.com/refs/heads/main/buildingblocks_schema.json"
@@ -108,7 +235,7 @@ class ConvertIfmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "desktop.ifml.drawio"
             path.write_text(source, encoding="utf-8")
-            output, omissions = convert_ifml.convert(path)
+            output, omissions = self.convert_and_validate(path)
 
         schema = json.loads(convert_ifml.SCHEMA.read_text(encoding="utf-8"))
         self.assertIn(schema["$id"], output)
@@ -139,7 +266,7 @@ class ConvertIfmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "diagram.drawio"
             path.write_text(source, encoding="utf-8")
-            output, omissions = convert_ifml.convert(path)
+            output, omissions = self.convert_and_validate(path)
 
         self.assertIn('actions:\n  - name: "Send"', output)
         self.assertEqual(len(omissions), 5)
@@ -161,7 +288,7 @@ class ConvertIfmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "diagram.drawio"
             path.write_text(source, encoding="utf-8")
-            output, omissions = convert_ifml.convert(path)
+            output, omissions = self.convert_and_validate(path)
 
         self.assertIn('components:\n  - name: "Unknown"\n', output)
         self.assertNotIn("Choose", output)
@@ -184,15 +311,15 @@ class ConvertIfmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "module.drawio"
             path.write_text(source, encoding="utf-8")
-            output, omissions = convert_ifml.convert(path)
+            output, omissions = self.convert_and_validate(path)
 
         self.assertNotIn('type: "Module"', output)
         self.assertIn('- name: "PreferenceSetter"', output)
         self.assertNotIn('type: "Text"', output)
         self.assertIn('- name: "Text"', output)
-        self.assertIn('type: "List"', output)
-        self.assertIn('name: "MessageList"', output)
-        self.assertEqual(omissions, [])
+        self.assertNotIn('name: "MessageList"', output)
+        self.assertEqual(len(omissions), 1)
+        self.assertIn("requires schema properties", omissions[0]["reason"])
 
     def test_preserves_explicit_container_stereotypes(self):
         source = diagram("""
@@ -213,7 +340,7 @@ class ConvertIfmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "diagram.drawio"
             path.write_text(source, encoding="utf-8")
-            output, omissions = convert_ifml.convert(path)
+            output, omissions = self.convert_and_validate(path)
 
         self.assertIn('type: "Modal"\n    name: "Inventory item dialog"', output)
         self.assertIn('type: "View Container"\n    name: "Settings"', output)
@@ -229,7 +356,7 @@ class ConvertIfmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "compressed.drawio"
             path.write_text(source, encoding="utf-8")
-            output, omissions = convert_ifml.convert(path)
+            output, omissions = self.convert_and_validate(path)
 
         self.assertIn('name: "Do it"', output)
         self.assertEqual(omissions, [])

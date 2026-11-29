@@ -31,7 +31,7 @@ release() {
   RELEASE_ROOT="${TEST_ROOT}" bash "${ROOT}/.github/skills/release/scripts/release.sh" "$@"
 }
 change() {
-  SCHEMA_CHANGE_ROOT="${TEST_ROOT}" bash "${ROOT}/.github/skills/schema-change/scripts/schema-change.sh" "$@"
+  SCHEMA_CHANGE_ROOT="${TEST_ROOT}" bash "${ROOT}/.github/skills/change-schema/scripts/schema-change.sh" "$@"
 }
 
 release -v 0.1.6
