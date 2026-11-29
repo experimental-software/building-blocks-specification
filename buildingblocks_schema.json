@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.2.2/buildingblocks_schema.json",
+  "$id": "https://github.com/experimental-software/building-blocks-specification/blob/main/buildingblocks_schema.json",
   "title": "Building Blocks Specification",
   "description": "Structured annotations for View Elements, Events, and Actions of IFML models.",
   "type": "object",
@@ -53,6 +53,10 @@
         "name"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of the action."
+        },
         "name": {
           "type": "string",
           "minLength": 1,
@@ -63,6 +67,13 @@
           "description": "Test cases for the action.",
           "items": {
             "$ref": "#/$defs/actionTestCase"
+          }
+        },
+        "events": {
+          "type": "array",
+          "description": "Events emitted by the action.",
+          "items": {
+            "$ref": "#/$defs/event"
           }
         }
       }
@@ -120,11 +131,11 @@
           "type": "object",
           "description": "Properties specific to the component type."
         },
-        "features": {
+        "events": {
           "type": "array",
-          "description": "Gherkin features describing the behavior of the component.",
+          "description": "Events emitted by the component.",
           "items": {
-            "$ref": "#/$defs/feature"
+            "$ref": "#/$defs/event"
           }
         }
       },
@@ -273,22 +284,11 @@
         "type": "string"
       }
     },
-    "feature": {
+    "event": {
       "type": "object",
-      "description": "Gherkin feature. Structural keywords are derived from the language and not stored.",
-      "required": [
-        "name",
-        "children"
-      ],
+      "description": "An event and its optional target and reactions.",
       "additionalProperties": false,
       "properties": {
-        "language": {
-          "type": "string",
-          "description": "Gherkin language code, e.g. \"de\". Defaults to English."
-        },
-        "tags": {
-          "$ref": "#/$defs/tags"
-        },
         "name": {
           "type": "string",
           "minLength": 1
@@ -296,7 +296,12 @@
         "description": {
           "type": "string"
         },
-        "children": {
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ID of the target component or action."
+        },
+        "reaction": {
           "type": "array",
           "description": "Each item contains exactly one of rule, background, scenario, scenarioOutline.",
           "items": {

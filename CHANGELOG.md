@@ -8,6 +8,12 @@ All notable changes to this project are documented in this file. The format is b
 - Minor version: Gets incremented with each breaking change.
 - Patch version: Gets incremented with each non-breaking structural change.
 
+## [Unreleased]
+
+### Changed
+
+- **BREAKING:** Replace component features with events, rename feature children to reaction, remove event language and tags, and support event targets on components and actions.
+
 ## [0.2.2] - 2026-11-28
 
 ### Fixed
