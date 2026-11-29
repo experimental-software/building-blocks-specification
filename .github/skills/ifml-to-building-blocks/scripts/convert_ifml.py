@@ -291,11 +291,9 @@ def _position(cell: ET.Element) -> tuple[float, float]:
 
 
 def _type_id_suffix(component_type: str) -> str:
-    words = re.findall(
-        r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+",
-        component_type,
-    )
-    return "_".join(word.upper() for word in words)
+    words = re.findall(r"[^\W_]+", component_type, re.UNICODE)
+    words = [word.lower() if word.isupper() else word for word in words]
+    return "".join(word[:1].upper() + word[1:] for word in words)
 
 
 def _target_id(name: str, suffix: str, used_ids: set[str]) -> str:

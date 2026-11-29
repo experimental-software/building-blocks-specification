@@ -107,10 +107,10 @@ class ConvertIfmlTests(unittest.TestCase):
         form, modal = document["components"]
         submit = next(child for child in form["children"] if child["name"] == "Submit")
         self.assertEqual(submit["events"], [{"target": "calculateStoryAction"}])
-        self.assertEqual(modal["id"], "resultMODAL")
+        self.assertEqual(modal["id"], "resultModal")
         self.assertEqual(document["actions"], [{
             "name": "Calculate story", "id": "calculateStoryAction",
-            "events": [{"target": "resultMODAL"}]
+            "events": [{"target": "resultModal"}]
         }])
         for component in [form, *form["children"], *modal["children"]]:
             self.assertNotIn("id", component)
@@ -196,11 +196,11 @@ class ConvertIfmlTests(unittest.TestCase):
 
         document = yaml.safe_load(output)
         self.assertEqual(document["components"][0]["events"], [
-            {"target": "greetingALERT_DIALOG"},
+            {"target": "greetingAlertDialog"},
             {"target": "dashboardComponent"},
         ])
         self.assertEqual([item["id"] for item in document["components"][1:]],
-                         ["greetingALERT_DIALOG", "dashboardComponent"])
+                         ["greetingAlertDialog", "dashboardComponent"])
         self.assertEqual(omissions, [])
 
     def test_required_properties_for_container_are_not_invented(self):
