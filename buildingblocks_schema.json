@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/experimental-software/building-blocks-specification/blob/main/buildingblocks_schema.json",
+  "$id": "https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/heads/main/buildingblocks_schema.json",
   "title": "Building Blocks Specification",
   "description": "Structured annotations for View Elements, Events, and Actions of IFML models.",
   "type": "object",
