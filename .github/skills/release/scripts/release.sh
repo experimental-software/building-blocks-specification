@@ -86,7 +86,9 @@ determine_version() {
 update_schema_id() {
   local old_id
   old_id=$(jq -er '."$id"' "${SCHEMA_FILE}")
-  if [[ ! "${old_id}" =~ ^(.*buildingblocks_)[0-9]+_[0-9]+_[0-9]+(-SNAPSHOT)?\.json$ ]]; then
+  if [[ ! "${old_id}" =~ ^(.*buildingblocks_)[0-9]+_[0-9]+_[0-9]+(-SNAPSHOT)?\.json$ &&
+        "${old_id}" != "https://github.com/experimental-software/building-blocks-specification/blob/main/buildingblocks_schema.json" &&
+        "${old_id}" != "https://raw.githubusercontent.com/experimental-software/building-blocks-specification/main/buildingblocks_schema.json" ]]; then
     echo "ERROR: schema \$id has an invalid version: ${old_id}" >&2
     exit 1
   fi
@@ -98,7 +100,7 @@ update_schema_url() {
   local file=$1
   sed -i -E \
     -e "s|https://experimental-software\\.com/buildingblocks_[0-9]+_[0-9]+_[0-9]+\\.json|${SCHEMA_URL}|g" \
-    -e "s#https://raw\\.githubusercontent\\.com/experimental-software/building-blocks-specification/refs/(heads/main|tags/[0-9]+\\.[0-9]+\\.[0-9]+)/buildingblocks_schema\\.json#${SCHEMA_URL}#g" \
+    -e "s#https://raw\\.githubusercontent\\.com/experimental-software/building-blocks-specification/(main|refs/heads/main|refs/tags/[0-9]+\\.[0-9]+\\.[0-9]+)/buildingblocks_schema\\.json#${SCHEMA_URL}#g" \
     "${file}"
 }
 
