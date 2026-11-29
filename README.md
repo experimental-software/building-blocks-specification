@@ -1,6 +1,6 @@
 # Building Blocks Specification [![Stability: Experimental](https://masterminds.github.io/stability/experimental.svg)](https://masterminds.github.io/stability/experimental.html)
 
-This repository contains a JSON schema for describing the building blocks of user interfaces. The schema includes property descriptions that compatible editors, such as VS Code with a YAML language server, can show as hover help and in completion suggestions.
+An independent specification for annotating IFML models with acceptance criteria and structural properties, using YAML files validated by a JSON Schema. It complements workflows around the IFML standard; it is not affiliated with or endorsed by OMG.
 
 ## Usage
 

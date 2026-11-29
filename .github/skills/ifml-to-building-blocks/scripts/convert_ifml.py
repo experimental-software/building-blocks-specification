@@ -33,8 +33,8 @@ YAML_EXAMPLE_RE = re.compile(
     r"^```(?:yaml|yml)[ \t]*\r?\n([\s\S]*?)^```[ \t]*$", re.MULTILINE
 )
 STEREOTYPE_RE = re.compile(r"«([^»]+)»")
-REQUIRED_PROPERTY_TYPES = {"SplitButton"}
-LEAF_COMPONENT_TYPES = {"Text", "Input", "Button", "SplitButton"}
+REQUIRED_PROPERTY_TYPES = {"Select", "List", "RadioGroup", "SplitButton"}
+LEAF_COMPONENT_TYPES = {"Text", "Input", "Button", *REQUIRED_PROPERTY_TYPES}
 COMPONENT_PART_STEREOTYPES = {
     "ActivationExpression",
     "DataBinding",
@@ -66,13 +66,34 @@ class Component:
     parent_container_id: str | None
     is_container: bool = False
     children: list[Component] = field(default_factory=list)
+    id: str | None = None
+    events: list[dict[str, str]] = field(default_factory=list)
 
     def as_mapping(self) -> dict:
         result = {"name": self.name}
         if self.type:
             result = {"type": self.type, **result}
+        if self.id:
+            result["id"] = self.id
         if self.children:
             result["children"] = [child.as_mapping() for child in self.children]
+        if self.events:
+            result["events"] = self.events
+        return result
+
+
+@dataclass
+class Action:
+    name: str
+    id: str | None = None
+    events: list[dict[str, str]] = field(default_factory=list)
+
+    def as_mapping(self) -> dict:
+        result = {"name": self.name}
+        if self.id:
+            result["id"] = self.id
+        if self.events:
+            result["events"] = self.events
         return result
 
 
@@ -269,11 +290,32 @@ def _position(cell: ET.Element) -> tuple[float, float]:
 
 
 
-def _convert_model(model: ET.Element) -> tuple[list[Component], list[dict[str, str]], list[dict[str, str]]]:
+def _target_id(name: str, used_ids: set[str]) -> str:
+    words = re.findall(r"[^\W_]+", name, re.UNICODE)
+    words = [word.lower() if word.isupper() else word for word in words]
+    base = "".join(word[:1].upper() + word[1:] for word in words)
+    base = base[:1].lower() + base[1:]
+    if not base:
+        base = "component"
+    elif base[0].isdigit():
+        base = "component" + base
+    candidate = base
+    index = 2
+    while candidate in used_ids:
+        candidate = f"{base}{index}"
+        index += 1
+    used_ids.add(candidate)
+    return candidate
+
+
+def _convert_model(
+    model: ET.Element, used_ids: set[str]
+) -> tuple[list[Component], list[Action], list[dict[str, str]]]:
     cells, children = _diagram_cells(model)
     cells_by_id = {cell.get("id", ""): cell for cell in cells}
     components_by_id: dict[str, Component] = {}
-    actions: list[dict[str, str]] = []
+    actions: list[Action] = []
+    nodes_by_id: dict[str, Component | Action] = {}
     omissions: list[dict[str, str]] = []
     body_to_container: dict[str, str] = {}
     consumed: set[str] = set()
@@ -295,6 +337,13 @@ def _convert_model(model: ET.Element) -> tuple[list[Component], list[dict[str, s
                                      "View container requires a non-empty name."))
             consumed.update({cell_id, header.get("id", ""), body.get("id", "")})
             continue
+        if component_type in REQUIRED_PROPERTY_TYPES:
+            omissions.append(_report(
+                cell_id, name,
+                f"{component_type} requires schema properties that cannot be inferred from this diagram.",
+            ))
+            consumed.update({cell_id, header.get("id", ""), body.get("id", "")})
+            continue
         component = Component(
             cell_id=cell_id,
             type=component_type,
@@ -303,6 +352,9 @@ def _convert_model(model: ET.Element) -> tuple[list[Component], list[dict[str, s
             is_container=True,
         )
         components_by_id[cell_id] = component
+        nodes_by_id[cell_id] = component
+        nodes_by_id[header.get("id", "")] = component
+        nodes_by_id[body.get("id", "")] = component
         body_to_container[body.get("id", "")] = cell_id
         consumed.update({cell_id, header.get("id", ""), body.get("id", "")})
         for candidate in children.get(header.get("id", ""), []):
@@ -324,19 +376,6 @@ def _convert_model(model: ET.Element) -> tuple[list[Component], list[dict[str, s
         if cell_id in consumed or cell_id in {"0", "1"}:
             continue
         if cell.get("edge") == "1":
-            attached_labels = [
-                _plain_text(child.get("value", ""))
-                for child in children.get(cell_id, [])
-                if _style(child).get("edgeLabel") == "1"
-            ]
-            label = _plain_text(cell.get("value", ""))
-            if attached_labels:
-                label = " ".join(filter(None, [label, *attached_labels]))
-            omissions.append(_report(
-                cell_id,
-                label,
-                "IFML flow/relationship is not represented by the Building Block schema.",
-            ))
             consumed.update(child.get("id", "") for child in children.get(cell_id, []))
             continue
 
@@ -350,7 +389,9 @@ def _convert_model(model: ET.Element) -> tuple[list[Component], list[dict[str, s
             continue
         if shape == "hexagon":
             if text:
-                actions.append({"name": text})
+                action = Action(name=text)
+                actions.append(action)
+                nodes_by_id[cell_id] = action
             else:
                 omissions.append(_report(cell_id, text, "Action name is missing."))
             continue
@@ -403,12 +444,39 @@ def _convert_model(model: ET.Element) -> tuple[list[Component], list[dict[str, s
         parent_container_id = _nearest_container(
             cell.get("parent", ""), body_to_container, cells_by_id, container_ids
         )
-        components_by_id[cell_id] = Component(
+        component = Component(
             cell_id=cell_id,
             type=component_type,
             name=name,
             parent_container_id=parent_container_id,
         )
+        components_by_id[cell_id] = component
+        nodes_by_id[cell_id] = component
+
+    for cell in cells:
+        if cell.get("edge") != "1":
+            continue
+        cell_id = cell.get("id", "")
+        attached_labels = [
+            _plain_text(child.get("value", ""))
+            for child in children.get(cell_id, [])
+            if _style(child).get("edgeLabel") == "1"
+        ]
+        label = " ".join(filter(None, [_plain_text(cell.get("value", "")), *attached_labels]))
+        style = _style(cell)
+        source = nodes_by_id.get(cell.get("source", ""))
+        target = nodes_by_id.get(cell.get("target", ""))
+        if style.get("startArrow") != "oval" or style.get("endArrow") != "block":
+            omissions.append(_report(cell_id, label, "IFML flow/relationship is not a supported event flow."))
+        elif source is None or target is None:
+            omissions.append(_report(cell_id, label, "Event flow source or target could not be resolved."))
+        else:
+            if target.id is None:
+                target.id = _target_id(target.name, used_ids)
+            event = {"target": target.id}
+            if label:
+                event = {"name": label, **event}
+            source.events.append(event)
 
     for component in components_by_id.values():
         if component.is_container and component.type in LEAF_COMPONENT_TYPES:
@@ -477,10 +545,23 @@ def _emit_yaml(document: dict) -> str:
             lines.append(" " * (indent + 2) + f"name: {_yaml_scalar(component['name'])}")
         else:
             lines.append(" " * indent + f"- name: {_yaml_scalar(component['name'])}")
+        if component.get("id"):
+            lines.append(" " * (indent + 2) + f"id: {_yaml_scalar(component['id'])}")
         if component.get("children"):
             lines.append(" " * (indent + 2) + "children:")
             for child in component["children"]:
                 emit_component(child, indent + 4)
+        emit_events(component, indent + 2)
+
+    def emit_events(node: dict, indent: int) -> None:
+        if node.get("events"):
+            lines.append(" " * indent + "events:")
+            for event in node["events"]:
+                if event.get("name"):
+                    lines.append(" " * (indent + 2) + f"- name: {_yaml_scalar(event['name'])}")
+                    lines.append(" " * (indent + 4) + f"target: {_yaml_scalar(event['target'])}")
+                else:
+                    lines.append(" " * (indent + 2) + f"- target: {_yaml_scalar(event['target'])}")
 
     for component in document["components"]:
         emit_component(component, 2)
@@ -488,6 +569,9 @@ def _emit_yaml(document: dict) -> str:
         lines.append("actions:")
         for action in document["actions"]:
             lines.append(f"  - name: {_yaml_scalar(action['name'])}")
+            if action.get("id"):
+                lines.append(f"    id: {_yaml_scalar(action['id'])}")
+            emit_events(action, 4)
     return "\n".join(lines) + "\n"
 
 
@@ -495,10 +579,11 @@ def convert(path: Path) -> tuple[str, list[dict[str, str]]]:
     version, schema_url = _read_schema_info()
     models = _decode_xml(path)
     components: list[Component] = []
-    actions: list[dict[str, str]] = []
+    actions: list[Action] = []
     omissions: list[dict[str, str]] = []
+    used_ids: set[str] = set()
     for model in models:
-        model_components, model_actions, model_omissions = _convert_model(model)
+        model_components, model_actions, model_omissions = _convert_model(model, used_ids)
         components.extend(model_components)
         actions.extend(model_actions)
         omissions.extend(model_omissions)
@@ -511,7 +596,7 @@ def convert(path: Path) -> tuple[str, list[dict[str, str]]]:
         "version": version,
         "title": title,
         "components": [component.as_mapping() for component in components],
-        "actions": actions,
+        "actions": [action.as_mapping() for action in actions],
     })
     return yaml, omissions
 

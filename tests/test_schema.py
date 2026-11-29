@@ -80,6 +80,29 @@ class ComponentTypeTests(unittest.TestCase):
         )
         self.assert_component_valid({"name": "Test", "type": None}, False)
 
+    def test_events_replace_features_and_allow_optional_target_and_reaction(self):
+        self.assert_component_valid({"name": "Button", "events": [
+            {"target": "calculateStory"},
+            {"name": "Submit", "reaction": [{"scenario": {"name": "Works", "steps": []}}]},
+        ]}, True)
+        for event in ({"language": "en"}, {"tags": ["smoke"]},
+                      {"children": []}, {"target": ""}):
+            with self.subTest(event=event):
+                self.assert_component_valid({"name": "Button", "events": [event]}, False)
+        self.assert_component_valid({"name": "Button", "features": []}, False)
+
+    def test_actions_can_be_event_sources_and_targets(self):
+        document = {
+            "buildingblocks": "0.2.3-SNAPSHOT",
+            "info": {"title": "Test"},
+            "components": [{"name": "Result", "id": "result"}],
+            "actions": [{"name": "Calculate", "id": "calculate",
+                         "events": [{"target": "result"}]}],
+        }
+        self.validator.validate(document)
+        document["actions"][0]["events"] = [{"target": 123}]
+        self.assertFalse(self.validator.is_valid(document))
+
 
 if __name__ == "__main__":
     unittest.main()
