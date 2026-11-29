@@ -21,7 +21,7 @@ optional arguments:
 
 Adds the entry to the first section of CHANGELOG.md, creating "## [Unreleased]"
 if needed, then sets the schema \$id to
-"https://github.com/experimental-software/building-blocks-specification/blob/main/buildingblocks_schema.json".
+"https://raw.githubusercontent.com/experimental-software/building-blocks-specification/main/buildingblocks_schema.json".
 README.md is not changed. No release, tag or branch is created.
 
 dependencies:
@@ -96,7 +96,7 @@ update_draft_id() {
     exit 1
   }
 
-  local new_id="https://github.com/experimental-software/building-blocks-specification/blob/main/buildingblocks_schema.json"
+  local new_id="https://raw.githubusercontent.com/experimental-software/building-blocks-specification/main/buildingblocks_schema.json"
   if [[ "${id}" == "${new_id}" ]]; then
     echo "Schema \$id is already a draft: ${id}"
   else
