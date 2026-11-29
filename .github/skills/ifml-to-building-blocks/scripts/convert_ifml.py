@@ -276,7 +276,15 @@ def _position(cell: ET.Element) -> tuple[float, float]:
 
 
 
-def _target_id(name: str, used_ids: set[str]) -> str:
+def _type_id_suffix(component_type: str) -> str:
+    words = re.findall(
+        r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+",
+        component_type,
+    )
+    return "_".join(word.upper() for word in words)
+
+
+def _target_id(name: str, suffix: str, used_ids: set[str]) -> str:
     words = re.findall(r"[^\W_]+", name, re.UNICODE)
     words = [word.lower() if word.isupper() else word for word in words]
     base = "".join(word[:1].upper() + word[1:] for word in words)
@@ -285,6 +293,7 @@ def _target_id(name: str, used_ids: set[str]) -> str:
         base = "component"
     elif base[0].isdigit():
         base = "component" + base
+    base = f"{base}{suffix}"
     candidate = base
     index = 2
     while candidate in used_ids:
@@ -458,7 +467,11 @@ def _convert_model(
             omissions.append(_report(cell_id, label, "Event flow source or target could not be resolved."))
         else:
             if target.id is None:
-                target.id = _target_id(target.name, used_ids)
+                if isinstance(target, Action):
+                    suffix = "Action"
+                else:
+                    suffix = _type_id_suffix(target.type) if target.type else "Component"
+                target.id = _target_id(target.name, suffix, used_ids)
             event = {"target": target.id}
             if label:
                 event = {"name": label, **event}

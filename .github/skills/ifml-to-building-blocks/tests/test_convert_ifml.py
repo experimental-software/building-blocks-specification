@@ -67,10 +67,11 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         form, modal = document["components"]
         submit = next(child for child in form["children"] if child["name"] == "Submit")
-        self.assertEqual(submit["events"], [{"target": "calculateStory"}])
-        self.assertEqual(modal["id"], "result")
+        self.assertEqual(submit["events"], [{"target": "calculateStoryAction"}])
+        self.assertEqual(modal["id"], "resultMODAL")
         self.assertEqual(document["actions"], [{
-            "name": "Calculate story", "id": "calculateStory", "events": [{"target": "result"}]
+            "name": "Calculate story", "id": "calculateStoryAction",
+            "events": [{"target": "resultMODAL"}]
         }])
         for component in [form, *form["children"], *modal["children"]]:
             self.assertNotIn("id", component)
@@ -96,11 +97,12 @@ class ConvertIfmlTests(unittest.TestCase):
             output, omissions = self.convert_and_validate(path)
         document = yaml.safe_load(output)
         self.assertEqual([action["id"] for action in document["actions"]],
-                         ["sameName", "sameName2", "sameName22", "sameName3"])
+                         ["sameNameAction", "sameNameAction2", "sameName2Action",
+                          "sameNameAction3"])
         self.assertEqual(document["components"][0]["events"], [
-            {"name": "Click", "target": "sameName"},
-            {"target": "sameName2"}, {"target": "sameName22"},
-            {"target": "sameName3"}, {"target": "sameName"},
+            {"name": "Click", "target": "sameNameAction"},
+            {"target": "sameNameAction2"}, {"target": "sameName2Action"},
+            {"target": "sameNameAction3"}, {"target": "sameNameAction"},
         ])
         self.assertNotIn("id", document["components"][0])
         self.assertEqual(len(omissions), 2)
@@ -121,17 +123,46 @@ class ConvertIfmlTests(unittest.TestCase):
             output, omissions = self.convert_and_validate(path)
         document = yaml.safe_load(output)
         self.assertEqual([action["id"] for action in document["actions"]],
-                         ["calculateStory", "calculateStory2"])
+                         ["calculateStoryAction", "calculateStoryAction2"])
         self.assertEqual([item["events"][0]["target"] for item in document["components"]],
-                         ["calculateStory", "calculateStory2"])
+                         ["calculateStoryAction", "calculateStoryAction2"])
         self.assertEqual(omissions, [])
 
     def test_target_id_normalizes_capitals_and_non_word_names(self):
         used_ids = set()
-        self.assertEqual(convert_ifml._target_id("CREATE story", used_ids), "createStory")
-        self.assertEqual(convert_ifml._target_id("123 choices", used_ids), "component123Choices")
-        self.assertEqual(convert_ifml._target_id("!!!", used_ids), "component")
-        self.assertEqual(convert_ifml._target_id("???", used_ids), "component2")
+        self.assertEqual(convert_ifml._target_id("CREATE story", "Action", used_ids),
+                         "createStoryAction")
+        self.assertEqual(convert_ifml._target_id("123 choices", "Component", used_ids),
+                         "component123ChoicesComponent")
+        self.assertEqual(convert_ifml._target_id("!!!", "Component", used_ids),
+                         "componentComponent")
+        self.assertEqual(convert_ifml._target_id("???", "Component", used_ids),
+                         "componentComponent2")
+
+    def test_target_ids_include_component_type_or_component_suffix(self):
+        source = diagram("""
+          <mxCell id="source" parent="1" vertex="1" value="Source"
+            style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="typed" parent="1" vertex="1" value="«Alert Dialog» Greeting"/>
+          <mxCell id="plain" parent="1" vertex="1" value="Dashboard" style="text;"/>
+          <mxCell id="typed-flow" parent="1" edge="1" source="source" target="typed"
+            style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="plain-flow" parent="1" edge="1" source="source" target="plain"
+            style="startArrow=oval;endArrow=block;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+
+        document = yaml.safe_load(output)
+        self.assertEqual(document["components"][0]["events"], [
+            {"target": "greetingALERT_DIALOG"},
+            {"target": "dashboardComponent"},
+        ])
+        self.assertEqual([item["id"] for item in document["components"][1:]],
+                         ["greetingALERT_DIALOG", "dashboardComponent"])
+        self.assertEqual(omissions, [])
 
     def test_required_properties_for_container_are_not_invented(self):
         source = diagram("""
