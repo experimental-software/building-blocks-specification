@@ -71,7 +71,7 @@
         },
         "events": {
           "type": "array",
-          "description": "Events emitted by the action.",
+          "description": "Events emitted by the action. Event names follow an optional noun followed by a past-tense verb, e.g. Order Submitted or Submitted.",
           "items": {
             "$ref": "#/$defs/event"
           }
@@ -133,7 +133,7 @@
         },
         "events": {
           "type": "array",
-          "description": "Events emitted by the component.",
+          "description": "Events emitted by the component. Event names follow an optional noun followed by a past-tense verb, e.g. Category Selected or Selected.",
           "items": {
             "$ref": "#/$defs/event"
           }
@@ -291,7 +291,8 @@
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Event name: an optional noun followed by a past-tense verb, e.g. Order Submitted or Submitted."
         },
         "description": {
           "type": "string"
