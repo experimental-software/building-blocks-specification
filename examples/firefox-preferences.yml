@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.3.0/buildingblocks_schema.json
+buildingblocks: "0.3.0"
+info:
+  title: Firefox Preferences
+components:
+  - type: Dialog
+    name: Firefox Preferences
+    description: >-
+      Firefox settings dialog. Icon tab reference:
+      https://stackoverflow.com/questions/17018562/how-to-create-tabs-with-icons-in-javafx
+    children:
+      - type: TabPane
+        name: Preferences categories
+        description: >-
+          A horizontal tab bar with an icon above each category label. Only the
+          selected tab's panel is visible. Icon names describe the pictured icons,
+          not particular image assets.
+        properties:
+          selected: General
+        events:
+          - name: Select a category
+            reaction:
+              - scenario:
+                  name: Switch preference tabs
+                  steps:
+                    - Given General is the selected tab
+                    - When the user selects another category tab
+                    - Then the selected category's panel is shown
+                    - And the General panel is hidden
+                    - And the selected tab is visually highlighted
+        children:
+          - type: Tab
+            name: General
+            properties:
+              icon: sliders
+            children:
+              - type: Group
+                name: Startup
+                children:
+                  - type: Select
+                    name: When Firefox starts
+                    description: Only the selected option is visible in the reference image.
+                    properties:
+                      options:
+                        - Show my windows and tabs from last time
+                      selected: Show my windows and tabs from last time
+                  - type: Input
+                    name: Home Page
+                    description: The reference image shows the current value "web".
+                  - type: Button
+                    name: Use Current Page
+                    description: Use the current page as the home page.
+                  - type: Button
+                    name: Use Bookmark...
+                    description: Choose a bookmark to use as the home page.
+                  - type: Button
+                    name: Restore to Default
+                    description: Restore the default home page.
+              - type: Group
+                name: Downloads
+                children:
+                  - type: RadioGroup
+                    name: Download location
+                    properties:
+                      options:
+                        - Save files to
+                        - Always ask me where to save files
+                      selected: Always ask me where to save files
+                    events:
+                      - name: Change download location mode
+                        reaction:
+                          - scenario:
+                              name: Ask for each download
+                              steps:
+                                - Given Always ask me where to save files is selected
+                                - Then the download folder and Browse button are disabled
+                          - scenario:
+                              name: Use a download folder
+                              steps:
+                                - When the user selects Save files to
+                                - Then the download folder and Browse button are enabled
+                  - type: Input
+                    name: Download folder
+                    description: >-
+                      Displays Downloads with a folder icon in the reference image.
+                      Disabled while Always ask me where to save files is selected.
+                  - type: Button
+                    name: Browse...
+                    description: Choose the folder used when Save files to is selected.
+          - type: Tab
+            name: Tabs
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: window
+          - type: Tab
+            name: Content
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: documents
+          - type: Tab
+            name: Applications
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: scissors
+          - type: Tab
+            name: Privacy
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: mask
+          - type: Tab
+            name: Security
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: padlock
+          - type: Tab
+            name: Sync
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: sync
+          - type: Tab
+            name: Advanced
+            description: The panel contents are not shown in the reference image.
+            properties:
+              icon: gear
+      - type: Button
+        name: Help
+      - type: Button
+        name: Close
+        description: Close the preferences dialog.
