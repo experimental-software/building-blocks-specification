@@ -90,37 +90,30 @@ components:
                     description: Choose the folder used when Save files to is selected.
           - type: Tab
             name: Products
-            description: Product preferences are outside the scope of this example.
             properties:
               icon: package
           - type: Tab
             name: Customers
-            description: Customer preferences are outside the scope of this example.
             properties:
               icon: people
           - type: Tab
             name: Sales
-            description: Sales preferences are outside the scope of this example.
             properties:
               icon: cart
           - type: Tab
             name: Purchasing
-            description: Purchasing preferences are outside the scope of this example.
             properties:
               icon: clipboard
           - type: Tab
             name: Inventory
-            description: Inventory preferences are outside the scope of this example.
             properties:
               icon: warehouse
           - type: Tab
             name: Employees
-            description: Employee preferences are outside the scope of this example.
             properties:
               icon: badge
           - type: Tab
             name: Security
-            description: Security preferences are outside the scope of this example.
             properties:
               icon: padlock
       - type: Button
