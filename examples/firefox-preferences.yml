@@ -89,37 +89,30 @@ components:
                     description: Choose the folder used when Save files to is selected.
           - type: Tab
             name: Tabs
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: window
           - type: Tab
             name: Content
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: documents
           - type: Tab
             name: Applications
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: scissors
           - type: Tab
             name: Privacy
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: mask
           - type: Tab
             name: Security
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: padlock
           - type: Tab
             name: Sync
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: sync
           - type: Tab
             name: Advanced
-            description: The panel contents are not shown in the reference image.
             properties:
               icon: gear
       - type: Button
