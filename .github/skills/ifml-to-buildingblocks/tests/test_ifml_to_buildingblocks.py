@@ -1,4 +1,5 @@
 import base64
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -14,9 +15,13 @@ import jsonschema
 import yaml
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
-sys.path.insert(0, str(SCRIPT_DIR))
-
-import convert_ifml  # noqa: E402
+SCRIPT = SCRIPT_DIR / "ifml-to-buildingblocks.py"
+spec = importlib.util.spec_from_file_location("ifml_to_buildingblocks", SCRIPT)
+if spec is None or spec.loader is None:
+    raise ImportError(f"Could not load converter at {SCRIPT}")
+convert_ifml = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = convert_ifml
+spec.loader.exec_module(convert_ifml)
 
 
 def diagram(cells: str) -> str:
@@ -95,7 +100,7 @@ class ConvertIfmlTests(unittest.TestCase):
             output_path = Path(temp_dir) / "mad-lib.yml"
             path.write_text(source, encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, str(SCRIPT_DIR / "convert_ifml.py"), str(path), str(output_path)],
+                [sys.executable, str(SCRIPT), str(path), str(output_path)],
                 capture_output=True, text=True, check=True,
             )
             document = yaml.safe_load(output_path.read_text(encoding="utf-8"))
@@ -106,11 +111,11 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         form, modal = document["components"]
         submit = next(child for child in form["children"] if child["name"] == "Submit")
-        self.assertEqual(submit["events"], [{"target": "calculateStoryAction"}])
-        self.assertEqual(modal["id"], "resultModal")
+        self.assertEqual(submit["events"], [{"target": "CalculateStoryAction"}])
+        self.assertEqual(modal["id"], "ResultModal")
         self.assertEqual(document["actions"], [{
-            "name": "Calculate story", "id": "calculateStoryAction",
-            "events": [{"target": "resultModal"}]
+            "name": "Calculate story", "id": "CalculateStoryAction",
+            "events": [{"target": "ResultModal"}]
         }])
         for component in [form, *form["children"], *modal["children"]]:
             self.assertNotIn("id", component)
@@ -136,12 +141,12 @@ class ConvertIfmlTests(unittest.TestCase):
             output, omissions = self.convert_and_validate(path)
         document = yaml.safe_load(output)
         self.assertEqual([action["id"] for action in document["actions"]],
-                         ["sameNameAction", "sameNameAction2", "sameName2Action",
-                          "sameNameAction3"])
+                         ["SameNameAction", "SameNameAction2", "SameName2Action",
+                          "SameNameAction3"])
         self.assertEqual(document["components"][0]["events"], [
-            {"name": "Click", "target": "sameNameAction"},
-            {"target": "sameNameAction2"}, {"target": "sameName2Action"},
-            {"target": "sameNameAction3"}, {"target": "sameNameAction"},
+            {"name": "Click", "target": "SameNameAction"},
+            {"target": "SameNameAction2"}, {"target": "SameName2Action"},
+            {"target": "SameNameAction3"}, {"target": "SameNameAction"},
         ])
         self.assertNotIn("id", document["components"][0])
         self.assertEqual(len(omissions), 2)
@@ -162,21 +167,21 @@ class ConvertIfmlTests(unittest.TestCase):
             output, omissions = self.convert_and_validate(path)
         document = yaml.safe_load(output)
         self.assertEqual([action["id"] for action in document["actions"]],
-                         ["calculateStoryAction", "calculateStoryAction2"])
+                         ["CalculateStoryAction", "CalculateStoryAction2"])
         self.assertEqual([item["events"][0]["target"] for item in document["components"]],
-                         ["calculateStoryAction", "calculateStoryAction2"])
+                         ["CalculateStoryAction", "CalculateStoryAction2"])
         self.assertEqual(omissions, [])
 
     def test_target_id_normalizes_capitals_and_non_word_names(self):
         used_ids = set()
         self.assertEqual(convert_ifml._target_id("CREATE story", "Action", used_ids),
-                         "createStoryAction")
+                         "CreateStoryAction")
         self.assertEqual(convert_ifml._target_id("123 choices", "Component", used_ids),
-                         "component123ChoicesComponent")
+                         "Component123ChoicesComponent")
         self.assertEqual(convert_ifml._target_id("!!!", "Component", used_ids),
-                         "componentComponent")
+                         "ComponentComponent")
         self.assertEqual(convert_ifml._target_id("???", "Component", used_ids),
-                         "componentComponent2")
+                         "ComponentComponent2")
 
     def test_target_ids_include_component_type_or_component_suffix(self):
         source = diagram("""
@@ -196,11 +201,11 @@ class ConvertIfmlTests(unittest.TestCase):
 
         document = yaml.safe_load(output)
         self.assertEqual(document["components"][0]["events"], [
-            {"target": "greetingAlertDialog"},
-            {"target": "dashboardComponent"},
+            {"target": "GreetingAlertDialog"},
+            {"target": "DashboardComponent"},
         ])
         self.assertEqual([item["id"] for item in document["components"][1:]],
-                         ["greetingAlertDialog", "dashboardComponent"])
+                         ["GreetingAlertDialog", "DashboardComponent"])
         self.assertEqual(omissions, [])
 
     def test_required_properties_for_container_are_not_invented(self):
@@ -443,7 +448,7 @@ class ConvertIfmlTests(unittest.TestCase):
             output_path = Path(temp_dir) / "output.yaml"
             path.write_text(source, encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, str(SCRIPT_DIR / "convert_ifml.py"), str(path), str(output_path)],
+                [sys.executable, str(SCRIPT), str(path), str(output_path)],
                 capture_output=True, text=True, check=True,
             )
             output = output_path.read_text(encoding="utf-8")
@@ -469,7 +474,7 @@ class ConvertIfmlTests(unittest.TestCase):
             path.write_text(source, encoding="utf-8")
             hardlink = Path(temp_dir) / "same-file.yaml"
             hardlink.hardlink_to(path)
-            script = str(SCRIPT_DIR / "convert_ifml.py")
+            script = str(SCRIPT)
             for input_path, output_path in [
                 (str(path), str(path)),
                 (str(path), str(hardlink)),
