@@ -410,8 +410,23 @@ def convert(document):
             edge_data.append((item, action, target))
 
     action_ids = {id(a) for a in actions}
-    targeted_actions = {id(ids[target]) for item, action, target in edge_data
-                        if not action and id(ids[target]) in action_ids}
+    action_edges = {}
+    pending = []
+    for item, action, target in edge_data:
+        target_id = id(ids[target])
+        if target_id not in action_ids:
+            continue
+        if action:
+            action_edges.setdefault(id(item), []).append(target_id)
+        else:
+            pending.append(target_id)
+    targeted_actions = set()
+    while pending:
+        action_id = pending.pop()
+        if action_id in targeted_actions:
+            continue
+        targeted_actions.add(action_id)
+        pending.extend(action_edges.get(action_id, []))
     kept_actions = [a for a in actions if id(a) in targeted_actions]
     edge_data = [(item, action, target) for item, action, target in edge_data
                  if not action or id(item) in targeted_actions]

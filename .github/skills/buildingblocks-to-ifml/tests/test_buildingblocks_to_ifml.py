@@ -113,6 +113,58 @@ actions:
             with self.subTest(document=document), self.assertRaisesRegex(converter.InputError, message):
                 converter.convert(document)
 
+    def test_action_reachability_chains_cycles_and_unreachable_sources(self):
+        output = self.convert_yaml("""
+components:
+  - name: Manage
+    children:
+      - name: Export
+        events: [{target: createExcelFileAction}]
+      - name: Export again
+        events: [{target: createExcelFileAction}]
+      - name: Table row
+        id: tableRow
+actions:
+  - name: Download Excel file
+    id: downloadExcelFileAction
+    events: [{target: finalAction}, {target: missing}]
+  - name: Final
+    id: finalAction
+    events: [{target: createExcelFileAction}, {target: finalAction}, {target: tableRow}, {target: branchAction}]
+  - name: Branch
+    id: branchAction
+  - name: Create Excel file
+    id: createExcelFileAction
+    events: [{target: downloadExcelFileAction}]
+  - name: Unreachable
+    id: unreachableAction
+    events: [{target: unreachableNext}, {target: createExcelFileAction}]
+  - name: Unreachable next
+    id: unreachableNext
+    events: [{target: unreachableAction}]
+  - name: Self cycle
+    id: selfCycle
+    events: [{target: selfCycle}]
+""")
+        for line in (
+            'hexagon "Create Excel file" as createExcelFileAction',
+            'hexagon "Download Excel file" as downloadExcelFileAction',
+            'hexagon "Final" as finalAction',
+            'hexagon "Branch" as branchAction',
+            'Export 0->> createExcelFileAction',
+            'ExportAgain 0->> createExcelFileAction',
+            'createExcelFileAction 0->> downloadExcelFileAction',
+            'downloadExcelFileAction 0->> finalAction',
+            'finalAction 0->> createExcelFileAction',
+            'finalAction 0->> finalAction',
+            'finalAction 0->> tableRow',
+            'finalAction 0->> branchAction',
+        ):
+            self.assertIn(line, output)
+        self.assertEqual(output.count('hexagon "Create Excel file"'), 1)
+        for absent in ("unreachableAction", "unreachableNext", "selfCycle", "missing"):
+            self.assertNotIn(absent, output)
+
     def test_non_identifier_ids_and_safe_labels(self):
         output = self.convert_yaml("""
 components:
