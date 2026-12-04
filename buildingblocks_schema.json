@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.3.0/buildingblocks_schema.json",
+  "$id": "https://raw.githubusercontent.com/experimental-software/building-blocks-specification/main/buildingblocks_schema.json",
   "title": "Building Blocks Specification",
   "description": "Structured annotations for View Elements, Events, and Actions of IFML models.",
   "type": "object",
@@ -114,7 +114,7 @@
         },
         "type": {
           "type": "string",
-          "description": "Type of the component, such as Input, Text, or Button."
+          "description": "Application-specific type of the component."
         },
         "description": {
           "type": "string",
@@ -129,7 +129,7 @@
         },
         "properties": {
           "type": "object",
-          "description": "Properties specific to the component type."
+          "description": "Application-specific properties of the component."
         },
         "events": {
           "type": "array",
@@ -139,143 +139,7 @@
           }
         }
       },
-      "unevaluatedProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "Input"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "properties": {
-                "$ref": "#/$defs/inputProperties"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "Select"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "properties"
-            ],
-            "properties": {
-              "properties": {
-                "$ref": "#/$defs/selectProperties"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "List"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "properties"
-            ],
-            "properties": {
-              "properties": {
-                "$ref": "#/$defs/listProperties"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "RadioGroup"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "properties"
-            ],
-            "properties": {
-              "properties": {
-                "$ref": "#/$defs/radioGroupProperties"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "SplitButton"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "properties"
-            ],
-            "properties": {
-              "properties": {
-                "$ref": "#/$defs/splitButtonProperties"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "enum": [
-                  "Text",
-                  "Input",
-                  "Button",
-                  "Select",
-                  "List",
-                  "RadioGroup",
-                  "SplitButton"
-                ]
-              }
-            }
-          },
-          "then": {
-            "not": {
-              "required": [
-                "children"
-              ]
-            }
-          }
-        }
-      ]
+      "unevaluatedProperties": false
     },
     "tags": {
       "type": "array",
@@ -489,178 +353,6 @@
       "type": "string",
       "minLength": 1,
       "description": "Step text as written, including the leading keyword (Given, When, Then, And, But, *). May be multi-line to include a doc string or data table."
-    },
-    "splitButtonProperties": {
-      "type": "object",
-      "required": [
-        "options"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "persistent": {
-          "type": "boolean",
-          "description": "Whether the selected option remains preselected."
-        },
-        "options": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Available options; the first option is the default.",
-          "items": {
-            "type": "object",
-            "required": [
-              "textLabel"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "textLabel": {
-                "type": "string",
-                "description": "Text label of the option."
-              },
-              "icon": {
-                "type": "string",
-                "description": "Icon of the option."
-              }
-            }
-          }
-        }
-      }
-    },
-    "inputProperties": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "label": {
-          "type": "string",
-          "description": "Caption for the input field."
-        },
-        "minLength": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Minimum length of the input value."
-        },
-        "maxLength": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Maximum length of the input value."
-        },
-        "placeholder": {
-          "type": "string",
-          "description": "Hint text shown when the input is empty."
-        },
-        "readonly": {
-          "type": "boolean",
-          "description": "Flag to disallow editing the input field."
-        },
-        "clearIcon": {
-          "type": "boolean",
-          "description": "Whether to show an icon inside the input field that clears the entered text when tapped."
-        },
-        "required": {
-          "type": "boolean",
-          "description": "Flag to indicate the parent form is invalid if the input has not been provided."
-        },
-        "pattern": {
-          "type": "string",
-          "format": "regex",
-          "description": "Regular expression that the input value needs to match."
-        },
-        "leadingDecorator": {
-          "type": "string",
-          "description": "Text displayed before the input value."
-        },
-        "trailingDecorator": {
-          "type": "string",
-          "description": "Text displayed after the input value."
-        },
-        "minimumValue": {
-          "type": "number",
-          "description": "Minimum numeric value accepted by the input."
-        },
-        "maximumValue": {
-          "type": "number",
-          "description": "Maximum numeric value accepted by the input."
-        },
-        "minimumFractionDigits": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Minimum number of digits displayed after the decimal separator."
-        },
-        "maximumFractionDigits": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Maximum number of digits displayed after the decimal separator."
-        },
-        "locale": {
-          "type": "string",
-          "description": "Locale used to format the input value."
-        }
-      }
-    },
-    "selectProperties": {
-      "type": "object",
-      "required": [
-        "options"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "options": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Available options.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "selected": {
-          "type": "string",
-          "description": "Currently selected option."
-        }
-      }
-    },
-    "listProperties": {
-      "type": "object",
-      "required": [
-        "items"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Items displayed in the list.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "selectedItems": {
-          "type": "array",
-          "description": "Currently selected items.",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    "radioGroupProperties": {
-      "type": "object",
-      "required": [
-        "options"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "options": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Available options.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "selected": {
-          "type": "string",
-          "description": "Currently selected option."
-        }
-      }
     }
   }
 }

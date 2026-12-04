@@ -36,49 +36,31 @@ class ComponentTypeTests(unittest.TestCase):
             "children": [{"name": "Child"}],
         }, True)
 
-    def test_type_specific_properties_remain_enforced(self):
-        for component_type, properties in (
-            ("Select", {"options": ["one"]}),
-            ("List", {"items": ["one"]}),
-            ("RadioGroup", {"options": ["one"]}),
-            ("SplitButton", {"options": [{"textLabel": "one"}]}),
+    def test_component_types_have_no_special_rules(self):
+        for component_type in (
+            "Text", "Input", "Button", "Select", "List", "RadioGroup", "SplitButton",
+            "Custom",
         ):
             with self.subTest(component_type=component_type):
                 component = {"name": "Test", "type": component_type}
-                self.assert_component_valid(component, False)
-                self.assert_component_valid({**component, "properties": {}}, False)
-                self.assert_component_valid({**component, "properties": properties}, True)
+                self.assert_component_valid(component, True)
+                self.assert_component_valid({**component, "properties": {}}, True)
+                self.assert_component_valid({
+                    **component,
+                    "properties": {
+                        "options": {"arbitrary": [1, None]},
+                        "minLength": -1,
+                        "custom": True,
+                    },
+                    "children": [{"name": "Child", "type": component_type}],
+                }, True)
 
-        self.assert_component_valid(
-            {"name": "Test", "type": "Input", "properties": {"minLength": -1}},
-            False,
-        )
-
-    def test_leaf_and_custom_component_types(self):
-        for component_type in (
-            "Text", "Input", "Button", "Select", "List", "RadioGroup", "SplitButton"
-        ):
-            properties = {
-                "Select": {"options": ["one"]},
-                "List": {"items": ["one"]},
-                "RadioGroup": {"options": ["one"]},
-                "SplitButton": {"options": [{"textLabel": "one"}]},
-            }
-            component = {
-                "name": "Test",
-                "type": component_type,
-                "children": [{"name": "Child"}],
-            }
-            if component_type in properties:
-                component["properties"] = properties[component_type]
-            with self.subTest(component_type=component_type):
-                self.assert_component_valid(component, False)
-
-        self.assert_component_valid(
-            {"name": "Test", "type": "Custom", "children": [{"name": "Child"}]},
-            True,
-        )
+    def test_generic_component_validation_remains_enforced(self):
         self.assert_component_valid({"name": "Test", "type": None}, False)
+        self.assert_component_valid({"name": "Test", "properties": []}, False)
+        self.assert_component_valid({"name": "Test", "children": [{}]}, False)
+        self.assert_component_valid({"name": "Test", "unknown": True}, False)
+        self.assert_component_valid({"type": "Custom"}, False)
 
     def test_events_replace_features_and_allow_optional_target_and_reaction(self):
         self.assert_component_valid({"name": "Button", "events": [
