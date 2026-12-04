@@ -163,9 +163,25 @@ components: # comment
             self.assertIn("separate", result.stderr)
 
     def test_invalid_yaml_fails(self):
-        for source in ("components: [", "components: &list []", "components:\n  - name: A\n    name: B"):
+        for source in ("components: [", "components: &list []",
+                       "components:\n  - name: A\n    name: B",
+                       "components: []\n---\nactions: []",
+                       "components: []\n...\nactions: []",
+                       "components: [{<<: {name: hidden}}]",
+                       "components: [{{}: value}]"):
             with self.subTest(source=source), self.assertRaises(converter.InputError):
                 self.convert_yaml(source)
+
+    def test_multiline_plain_scalar_and_document_markers(self):
+        output = self.convert_yaml("""---
+components:
+  - name: A long
+      component name
+    description: An ignored
+      longer description.
+...
+""")
+        self.assertIn("[A long component name]", output)
 
 
 if __name__ == "__main__":

@@ -78,6 +78,8 @@ class FlowParser:
                     result.append(self.value())
                 else:
                     k = self.value(key=True)
+                    if not isinstance(k, str) or k == "<<":
+                        raise InputError("unsupported flow mapping key")
                     self.whitespace()
                     if self.pos >= len(self.text) or self.text[self.pos] != ":":
                         raise InputError("expected ':' in flow mapping")
@@ -154,7 +156,7 @@ class YAMLParser:
             if "\t" in raw[:len(raw) - len(raw.lstrip())]:
                 raise InputError(f"tabs in indentation on line {self.pos + 1}")
             content = strip_comment(raw.lstrip())
-            if content and content not in ("---", "..."):
+            if content:
                 return len(raw) - len(raw.lstrip()), content
             self.pos += 1
         return None
@@ -199,11 +201,19 @@ class YAMLParser:
         key = scalar(key.strip())
         if not isinstance(key, str):
             raise InputError("mapping keys must be strings")
+        if key == "<<":
+            raise InputError("YAML merge keys are not supported")
         if key in result:
             raise InputError(f"duplicate mapping key: {key}")
         if value.startswith(("|", ">")):
             result[key] = self.block_scalar(value, indent)
         elif value:
+            if not value.startswith(("[", "{", '"', "'")):
+                while (item := self.peek()) and item[0] > indent:
+                    if item[1].startswith("- ") or split_mapping(item[1]):
+                        raise InputError(f"invalid plain scalar continuation on line {self.pos + 1}")
+                    value += " " + item[1]
+                    self.pos += 1
             result[key] = scalar(value)
         else:
             item = self.peek()
@@ -218,6 +228,8 @@ class YAMLParser:
         result = [] if sequence else {}
         while (item := self.peek()) and item[0] == indent:
             text = item[1]
+            if indent == 0 and text in ("---", "..."):
+                break
             is_item = text == "-" or text.startswith("- ")
             if is_item != sequence:
                 break
@@ -245,10 +257,19 @@ class YAMLParser:
         item = self.peek()
         if not item:
             raise InputError("empty input")
+        if item == (0, "---"):
+            self.pos += 1
+            item = self.peek()
+            if not item:
+                raise InputError("empty input")
         if item[1].startswith(("{", "[")):
             return scalar("\n".join(self.lines[self.pos:]))
         result = self.block(item[0])
-        if self.peek():
+        item = self.peek()
+        if item == (0, "..."):
+            self.pos += 1
+            item = self.peek()
+        if item:
             raise InputError(f"unexpected indentation or unsupported YAML on line {self.pos + 1}")
         return result
 
