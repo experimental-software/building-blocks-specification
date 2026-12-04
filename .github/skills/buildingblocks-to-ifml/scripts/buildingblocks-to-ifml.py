@@ -404,10 +404,17 @@ def convert(document):
                 continue
             target = text(event["target"], "event target")
             if target not in ids:
-                raise InputError(f"unresolved event target: {target}")
+                continue
             if not action and "id" not in item:
                 event_sources.add(id(item))
             edge_data.append((item, action, target))
+
+    action_ids = {id(a) for a in actions}
+    targeted_actions = {id(ids[target]) for item, action, target in edge_data
+                        if not action and id(ids[target]) in action_ids}
+    kept_actions = [a for a in actions if id(a) in targeted_actions]
+    edge_data = [(item, action, target) for item, action, target in edge_data
+                 if not action or id(item) in targeted_actions]
 
     node_aliases = {}
     for item, action in nodes:
@@ -453,7 +460,7 @@ def convert(document):
 
     for component in components:
         render(component)
-    for action in actions:
+    for action in kept_actions:
         render(action, action=True)
     edges = [f"{reference(item, action)} 0->> {aliases[target]}"
              for item, action, target in edge_data]

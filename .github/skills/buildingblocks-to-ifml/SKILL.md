@@ -13,7 +13,7 @@ python3 .github/skills/buildingblocks-to-ifml/scripts/buildingblocks-to-ifml.py 
 
 Use separate temporary files for input and output and return the complete output in a fenced `plantuml` block. Report errors rather than presenting an incomplete diagram. Do not modify repository files when converting a user's specification.
 
-The script uses only the Python standard library. It accepts JSON and the common block and flow forms of YAML, including quoted strings and block scalars. Unsupported YAML constructs are rejected with an error; do not silently simplify an input to make it parse. Properties, reactions, and test cases are not included in the diagram. Event targets must resolve to unique component or action IDs. Components with explicit IDs use aliases; components without IDs receive a collision-safe UpperCamelCase ASCII alias only when they emit an event with a target.
+The script uses only the Python standard library. It accepts JSON and the common block and flow forms of YAML, including quoted strings and block scalars. Unsupported YAML constructs are rejected with an error; do not silently simplify an input to make it parse. Properties, reactions, and test cases are not included in the diagram. Event targets that do not resolve to an ID are skipped, and actions that are not the target of any component event are omitted from the diagram. Components with explicit IDs use aliases; components without IDs receive a collision-safe UpperCamelCase ASCII alias only when they emit an event with a target.
 
 Run the focused tests with:
 

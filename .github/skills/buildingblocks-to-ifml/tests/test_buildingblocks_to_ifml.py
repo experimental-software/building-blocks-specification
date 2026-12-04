@@ -89,21 +89,25 @@ actions:
   - name: Other
     events:
       - target: calculate
+  - name: Unused
+    id: unused
+    events:
+      - target: button
 """)
         self.assertIn('component "Form" as Form {', output)
         self.assertIn('[«Button»\\nSubmit] as button', output)
         self.assertIn('hexagon "Calculate" as calculate', output)
-        self.assertIn('hexagon "Other"', output)
+        self.assertNotIn("Other", output)
+        self.assertNotIn("Unused", output)
+        self.assertNotIn("unused", output)
         self.assertIn('Form 0->> calculate', output)
         self.assertIn('button 0->> calculate', output)
         self.assertIn('calculate 0->> button', output)
-        self.assertIn('"Other" 0->> calculate', output)
         self.assertNotIn("ignored", output)
 
     def test_id_collisions_and_unknown_targets_fail(self):
         for document, message in [
             ({"components": [{"name": "a", "id": "x"}], "actions": [{"name": "b", "id": "x"}]}, "duplicate ID"),
-            ({"components": [{"name": "a", "events": [{"target": "missing"}]}]}, "unresolved"),
             ({"components": [{"name": "a", "id": "!"}, {"name": "b", "id": "bb_21"}]}, "alias collision"),
         ]:
             with self.subTest(document=document), self.assertRaisesRegex(converter.InputError, message):
@@ -154,9 +158,8 @@ components: # comment
             self.assertIn("[Example]", out.read_text(encoding="utf-8"))
             source.write_text("components: [{name: Example, events: [{target: missing}]}]\n", encoding="utf-8")
             result = subprocess.run(command, capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("unresolved", result.stderr)
-            self.assertIn("[Example]", out.read_text(encoding="utf-8"))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("0->>", out.read_text(encoding="utf-8"))
             result = subprocess.run([sys.executable, str(SCRIPT), "--out", str(source), str(source)],
                                     capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
@@ -245,6 +248,15 @@ end: value
         self.assertIn('[Existing] as Existing2', output)
         self.assertIn("[Explicit] as Existing", output)
         self.assertEqual(output.count(" 0->> result"), 4)
+
+    def test_unresolved_targets_are_skipped(self):
+        output = self.convert_yaml("""components:
+  - name: Source
+    events: [{target: missing}]
+""")
+        self.assertIn("[Source]", output)
+        self.assertNotIn(" as ", output)
+        self.assertNotIn("0->>", output)
 
     def test_components_without_ids_only_alias_if_they_are_event_sources(self):
         output = self.convert_yaml("""components:
