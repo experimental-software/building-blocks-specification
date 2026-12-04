@@ -183,6 +183,57 @@ components:
 """)
         self.assertIn("[A long component name]", output)
 
+    def test_comments_after_apostrophes_and_block_scalar_chomping(self):
+        output = self.convert_yaml("""components:
+  - name: Bob's # comment
+    id: |-
+      source
+
+    events:
+      - target: target
+  - name: Target
+    id: target # comment
+""")
+        self.assertIn("[Bob's] as source", output)
+        self.assertIn("source 0->> target", output)
+        self.assertNotIn("# comment", output)
+
+    def test_folded_block_scalar_paragraphs_and_keep_chomping(self):
+        data = converter.YAMLParser("""value: >-
+  First line
+  second line
+
+  second paragraph
+kept: |+
+  line
+
+
+end: value
+""").parse()
+        self.assertEqual(data["value"], "First line second line\nsecond paragraph")
+        self.assertEqual(data["kept"], "line\n\n\n")
+
+    def test_multiline_flow_and_repeated_anonymous_labels(self):
+        output = self.convert_yaml("""components: [
+  {name: First, children: [{name: Submit}]},
+  {name: Second, children: [
+    {name: Submit}
+  ]}
+]
+""")
+        self.assertEqual(output.count("[Submit]"), 2)
+
+    def test_repeated_anonymous_sources_are_rejected(self):
+        source = """components:
+  - name: Submit
+    events: [{target: result}]
+  - name: Submit
+  - name: Result
+    id: result
+"""
+        with self.assertRaisesRegex(converter.InputError, "ambiguous event source"):
+            self.convert_yaml(source)
+
 
 if __name__ == "__main__":
     unittest.main()

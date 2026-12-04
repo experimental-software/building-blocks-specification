@@ -15,18 +15,26 @@ class InputError(ValueError):
 def strip_comment(text):
     quote = None
     escaped = False
-    for i, char in enumerate(text):
+    i = 0
+    while i < len(text):
+        char = text[i]
         if quote == '"' and char == "\\" and not escaped:
             escaped = True
+            i += 1
             continue
         if char in "\"'" and not escaped:
-            if quote is None:
+            preceding = text[:i].rstrip()
+            if quote is None and (not preceding or preceding[-1] in ":,[{-"):
                 quote = char
             elif quote == char:
+                if char == "'" and i + 1 < len(text) and text[i + 1] == "'":
+                    i += 2
+                    continue
                 quote = None
         if char == "#" and quote is None and (i == 0 or text[i - 1].isspace()):
             return text[:i].rstrip()
         escaped = False
+        i += 1
     return text.rstrip()
 
 
@@ -176,16 +184,61 @@ class YAMLParser:
         margin = min(nonblank, default=parent_indent + 1)
         parts = [line[margin:] if line.strip() else "" for line in lines]
         if indicator[0] == "|":
-            result = "\n".join(parts)
+            result = "\n".join(parts) + ("\n" if parts else "")
         else:
             result = ""
             for i, part in enumerate(parts):
                 if i:
-                    result += "\n" if not part or not parts[i - 1] else " "
+                    previous = parts[i - 1]
+                    if previous and part:
+                        result += "\n" if previous.startswith(" ") or part.startswith(" ") else " "
+                    elif previous or not part:
+                        result += "\n"
                 result += part
-        if not indicator.endswith("-"):
-            result += "\n"
+            if parts:
+                result += "\n"
+        if indicator.endswith("-"):
+            result = result.rstrip("\n")
+        elif not indicator.endswith("+") and result:
+            result = result.rstrip("\n") + "\n"
         return result
+
+    def flow_value(self, value):
+        stack = []
+        quote = None
+        escaped = False
+        i = 0
+        while True:
+            while i < len(value):
+                char = value[i]
+                if quote == '"' and char == "\\" and not escaped:
+                    escaped = True
+                    i += 1
+                    continue
+                if quote:
+                    if char == quote and not escaped:
+                        if quote == "'" and i + 1 < len(value) and value[i + 1] == "'":
+                            i += 2
+                            continue
+                        quote = None
+                elif char in "\"'":
+                    preceding = value[:i].rstrip()
+                    if not preceding or preceding[-1] in ":,[{":
+                        quote = char
+                elif char in "[{":
+                    stack.append(char)
+                elif char in "]}":
+                    if not stack or stack.pop() != ("[" if char == "]" else "{"):
+                        raise InputError("mismatched flow collection")
+                escaped = False
+                i += 1
+            if not stack and not quote:
+                return value
+            item = self.peek()
+            if not item:
+                raise InputError("unclosed flow collection")
+            value += " " + item[1]
+            self.pos += 1
 
     def nested(self, indent):
         item = self.peek()
@@ -208,6 +261,8 @@ class YAMLParser:
         if value.startswith(("|", ">")):
             result[key] = self.block_scalar(value, indent)
         elif value:
+            if value.startswith(("[", "{")):
+                value = self.flow_value(value)
             if not value.startswith(("[", "{", '"', "'")):
                 while (item := self.peek()) and item[0] > indent:
                     if item[1].startswith("- ") or split_mapping(item[1]):
@@ -250,6 +305,8 @@ class YAMLParser:
                         self.mapping_item(entry, next_item[1], indent + 2)
                     result.append(entry)
                 else:
+                    if text.startswith(("[", "{")):
+                        text = self.flow_value(text)
                     result.append(scalar(text))
         return result
 
@@ -339,9 +396,9 @@ def convert(document):
     for item, action in nodes:
         if "id" not in item:
             name = label(item, action)
-            if name in implicit or name in used:
+            if name in used:
                 raise InputError(f"ambiguous implicit name: {name}")
-            implicit[name] = item
+            implicit.setdefault(name, []).append(item)
     for alias in used:
         if alias in implicit:
             raise InputError(f"alias collision: {alias}")
@@ -384,6 +441,8 @@ def convert(document):
                 target = text(event["target"], "event target")
                 if target not in ids:
                     raise InputError(f"unresolved event target: {target}")
+                if "id" not in item and len(implicit[label(item, action)]) > 1:
+                    raise InputError(f"ambiguous event source: {label(item, action)}")
                 edges.append(f"{reference(item, action)} 0->> {aliases[target]}")
     if edges:
         lines.extend(["", *edges])
