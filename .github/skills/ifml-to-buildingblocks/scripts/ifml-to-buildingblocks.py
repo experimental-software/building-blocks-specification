@@ -300,11 +300,10 @@ def _target_id(name: str, suffix: str, used_ids: set[str]) -> str:
     words = re.findall(r"[^\W_]+", name, re.UNICODE)
     words = [word.lower() if word.isupper() else word for word in words]
     base = "".join(word[:1].upper() + word[1:] for word in words)
-    base = base[:1].lower() + base[1:]
     if not base:
-        base = "component"
+        base = "Component"
     elif base[0].isdigit():
-        base = "component" + base
+        base = "Component" + base
     base = f"{base}{suffix}"
     candidate = base
     index = 2
