@@ -90,11 +90,11 @@ actions:
     events:
       - target: calculate
 """)
-        self.assertIn('component "Form" {', output)
+        self.assertIn('component "Form" as Form {', output)
         self.assertIn('[«Button»\\nSubmit] as button', output)
         self.assertIn('hexagon "Calculate" as calculate', output)
         self.assertIn('hexagon "Other"', output)
-        self.assertIn('"Form" 0->> calculate', output)
+        self.assertIn('Form 0->> calculate', output)
         self.assertIn('button 0->> calculate', output)
         self.assertIn('calculate 0->> button', output)
         self.assertIn('"Other" 0->> calculate', output)
@@ -105,7 +105,6 @@ actions:
             ({"components": [{"name": "a", "id": "x"}], "actions": [{"name": "b", "id": "x"}]}, "duplicate ID"),
             ({"components": [{"name": "a", "events": [{"target": "missing"}]}]}, "unresolved"),
             ({"components": [{"name": "a", "id": "!"}, {"name": "b", "id": "bb_21"}]}, "alias collision"),
-            ({"components": [{"name": "x"}, {"name": "y", "id": "x"}]}, "ambiguous"),
         ]:
             with self.subTest(document=document), self.assertRaisesRegex(converter.InputError, message):
                 converter.convert(document)
@@ -132,7 +131,8 @@ components: # comment
 """
         output = self.convert_yaml(yaml)
         self.assertIn("[«Input»\\nIt's a # label] as safe", output)
-        self.assertIn("[A: B] 0->> safe", output)
+        self.assertIn("[A: B] as AB", output)
+        self.assertIn("AB 0->> safe", output)
         self.assertEqual(self.convert_yaml(json.dumps({"components": [{"name": "Test"}]})),
                          self.convert_yaml("components: [{name: Test}]"))
 
@@ -223,16 +223,41 @@ end: value
 """)
         self.assertEqual(output.count("[Submit]"), 2)
 
-    def test_repeated_anonymous_sources_are_rejected(self):
+    def test_anonymous_event_sources_get_unique_upper_camel_aliases(self):
         source = """components:
   - name: Submit
     events: [{target: result}]
-  - name: Submit
+  - name: Submit!
+    events: [{target: result}]
+  - name: Ünicode!!!
+    events: [{target: result}]
+  - name: Existing
+    events: [{target: result}]
   - name: Result
     id: result
+  - name: Explicit
+    id: Existing
 """
-        with self.assertRaisesRegex(converter.InputError, "ambiguous event source"):
-            self.convert_yaml(source)
+        output = self.convert_yaml(source)
+        self.assertIn("[Submit] as Submit", output)
+        self.assertIn("[Submit!] as Submit2", output)
+        self.assertIn("[Ünicode!!!] as Nicode", output)
+        self.assertIn('[Existing] as Existing2', output)
+        self.assertIn("[Explicit] as Existing", output)
+        self.assertEqual(output.count(" 0->> result"), 4)
+
+    def test_components_without_ids_only_alias_if_they_are_event_sources(self):
+        output = self.convert_yaml("""components:
+  - name: No events
+  - name: Event source
+    events: [{target: target}]
+  - name: Target
+    id: target
+""")
+        self.assertIn("[No events]", output)
+        self.assertNotIn("[No events] as", output)
+        self.assertIn("[Event source] as EventSource", output)
+        self.assertIn("EventSource 0->> target", output)
 
 
 if __name__ == "__main__":

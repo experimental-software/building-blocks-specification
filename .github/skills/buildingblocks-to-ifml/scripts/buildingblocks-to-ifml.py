@@ -344,6 +344,11 @@ def display(value):
             .replace("\n", "\\n"))
 
 
+def upper_camel_alias(name):
+    words = re.findall(r"[A-Za-z0-9]+", name.encode("ascii", "ignore").decode("ascii"))
+    return "".join(word[0].upper() + word[1:].lower() for word in words) or "Component"
+
+
 def convert(document):
     if not isinstance(document, dict):
         raise InputError("document must be a mapping")
@@ -386,26 +391,47 @@ def convert(document):
         used[alias] = identifier
         aliases[identifier] = alias
 
+    event_sources = set()
+    edge_data = []
+    for item, action in nodes:
+        events = item.get("events", [])
+        if not isinstance(events, list):
+            raise InputError("events must be a list")
+        for event in events:
+            if not isinstance(event, dict):
+                raise InputError("events must be mappings")
+            if "target" not in event:
+                continue
+            target = text(event["target"], "event target")
+            if target not in ids:
+                raise InputError(f"unresolved event target: {target}")
+            if not action and "id" not in item:
+                event_sources.add(id(item))
+            edge_data.append((item, action, target))
+
+    node_aliases = {}
+    for item, action in nodes:
+        if "id" in item:
+            node_aliases[id(item)] = aliases[item["id"]]
+        elif not action and id(item) in event_sources:
+            base = upper_camel_alias(item["name"])
+            alias = base
+            suffix = 2
+            while alias in used:
+                alias = f"{base}{suffix}"
+                suffix += 1
+            used[alias] = item
+            node_aliases[id(item)] = alias
+
     def label(item, action=False):
         name = display(item["name"])
         if not action and "type" in item:
             return "«" + display(item["type"]) + "»" + (" " if item.get("children") else "\\n") + name
         return name
 
-    implicit = {}
-    for item, action in nodes:
-        if "id" not in item:
-            name = label(item, action)
-            if name in used:
-                raise InputError(f"ambiguous implicit name: {name}")
-            implicit.setdefault(name, []).append(item)
-    for alias in used:
-        if alias in implicit:
-            raise InputError(f"alias collision: {alias}")
-
     def reference(item, action=False):
-        if "id" in item:
-            return aliases[item["id"]]
+        if id(item) in node_aliases:
+            return node_aliases[id(item)]
         name = label(item, action)
         return f'[{name}]' if not action and not item.get("children") else f'"{name}"'
 
@@ -414,7 +440,7 @@ def convert(document):
     def render(item, indent=0, action=False):
         prefix = "    " * indent
         name = label(item, action)
-        alias = f' as {aliases[item["id"]]}' if "id" in item else ""
+        alias = f' as {node_aliases[id(item)]}' if id(item) in node_aliases else ""
         if action:
             lines.append(f'{prefix}hexagon "{name}"{alias}')
         elif item.get("children"):
@@ -429,21 +455,8 @@ def convert(document):
         render(component)
     for action in actions:
         render(action, action=True)
-    edges = []
-    for item, action in nodes:
-        events = item.get("events", [])
-        if not isinstance(events, list):
-            raise InputError("events must be a list")
-        for event in events:
-            if not isinstance(event, dict):
-                raise InputError("events must be mappings")
-            if "target" in event:
-                target = text(event["target"], "event target")
-                if target not in ids:
-                    raise InputError(f"unresolved event target: {target}")
-                if "id" not in item and len(implicit[label(item, action)]) > 1:
-                    raise InputError(f"ambiguous event source: {label(item, action)}")
-                edges.append(f"{reference(item, action)} 0->> {aliases[target]}")
+    edges = [f"{reference(item, action)} 0->> {aliases[target]}"
+             for item, action, target in edge_data]
     if edges:
         lines.extend(["", *edges])
     lines.extend(["", "@enduml", ""])
