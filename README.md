@@ -1,10 +1,12 @@
 # Building Blocks Specification [![Stability: Experimental](https://masterminds.github.io/stability/experimental.svg)](https://masterminds.github.io/stability/experimental.html)
 
-An independent specification for annotating IFML models with acceptance criteria and structural properties, using YAML files validated by a JSON Schema. It complements workflows around the IFML standard; it is not affiliated with or endorsed by OMG.
+This project contains a JSON schema that defines the structure of YAML files. These files can be used to add details to elements of IFML diagrams so that the diagrams remain compact. These details may be visual properties or behavioral events.
+
+The project complements workflows around the IFML standard and is not affiliated with or endorsed by OMG.
 
 ## Usage
 
-The intended use is to create a YAML file that is structured according to the referred `buildingblocks` JSON schema:
+Here is an example for the YAML builds that use the `buildingblocks` schema:
 
 ```yml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.4.0/buildingblocks_schema.json
