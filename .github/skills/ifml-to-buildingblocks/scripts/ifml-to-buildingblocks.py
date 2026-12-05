@@ -477,16 +477,15 @@ def _convert_model(
         elif source is None or target is None:
             omissions.append(_report(cell_id, label, "Event flow source or target could not be resolved."))
         else:
+            if not label:
+                raise ValueError(f"Event on component '{source.name}' has no name.")
             if target.id is None:
                 if isinstance(target, Action):
                     suffix = "Action"
                 else:
                     suffix = _type_id_suffix(target.type) if target.type else "Component"
                 target.id = _target_id(target.name, suffix, used_ids)
-            event = {"target": target.id}
-            if label:
-                event = {"name": label, **event}
-            source.events.append(event)
+            source.events.append({"name": label, "target": target.id})
 
     for component in components_by_id.values():
         if component.is_container and component.type in LEAF_COMPONENT_TYPES:
@@ -567,11 +566,8 @@ def _emit_yaml(document: dict) -> str:
         if node.get("events"):
             lines.append(" " * indent + "events:")
             for event in node["events"]:
-                if event.get("name"):
-                    lines.append(" " * (indent + 2) + f"- name: {_yaml_scalar(event['name'])}")
-                    lines.append(" " * (indent + 4) + f"target: {_yaml_scalar(event['target'])}")
-                else:
-                    lines.append(" " * (indent + 2) + f"- target: {_yaml_scalar(event['target'])}")
+                lines.append(" " * (indent + 2) + f"- name: {_yaml_scalar(event['name'])}")
+                lines.append(" " * (indent + 4) + f"target: {_yaml_scalar(event['target'])}")
 
     for component in document["components"]:
         emit_component(component, 2)

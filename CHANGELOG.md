@@ -8,6 +8,12 @@ All notable changes to this project are documented in this file. The format is b
 - Minor version: Gets incremented with each breaking change.
 - Patch version: Gets incremented with each non-breaking structural change.
 
+## [Unreleased]
+
+### Changed
+
+- **BREAKING:** Require the name property for events.
+
 ## [0.4.0] - 2026-12-04
 
 ### Changed

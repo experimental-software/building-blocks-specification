@@ -61,7 +61,7 @@ class ConvertIfmlTests(unittest.TestCase):
                     {"name": "42"},
                 ]},
                 {"name": "Submit", "id": "SubmitButton", "events": [
-                    {"target": "SaveAction"},
+                    {"name": "Saved", "target": "SaveAction"},
                 ]},
             ],
             "actions": [{"name": "off"}],
@@ -74,7 +74,7 @@ class ConvertIfmlTests(unittest.TestCase):
             '    id: ListComponent\n'
             '    children:\n      - name: "42"\n'
             '  - name: Submit\n    id: SubmitButton\n'
-            '    events:\n      - target: SaveAction\n'
+            '    events:\n      - name: Saved\n        target: SaveAction\n'
             'actions:\n  - name: "off"\n'
         ))
 
@@ -83,6 +83,11 @@ class ConvertIfmlTests(unittest.TestCase):
         schema = json.loads(convert_ifml.SCHEMA.read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator(schema).validate(yaml.safe_load(output))
         return output, omissions
+
+    def test_event_name_is_required_by_schema(self):
+        schema = json.loads(convert_ifml.SCHEMA.read_text(encoding="utf-8"))
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.Draft202012Validator(schema["$defs"]["event"]).validate({})
 
     def test_mad_lib_event_flows_generate_valid_yaml(self):
         source = diagram("""
@@ -100,8 +105,8 @@ class ConvertIfmlTests(unittest.TestCase):
           <mxCell id="message" parent="result-body" vertex="1" value="«Text» Message" style="shape=mxgraph.bpmn.task2;"/>
           <mxCell id="close" parent="result-body" vertex="1" value="«Button» Close" style="shape=mxgraph.bpmn.task2;"/>
           <mxCell id="calculate" parent="1" vertex="1" value="Calculate story" style="shape=hexagon;"/>
-          <mxCell id="flow1" parent="1" edge="1" source="submit" target="calculate" style="startArrow=oval;endArrow=block;"/>
-          <mxCell id="flow2" parent="1" edge="1" source="calculate" target="result-body" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="flow1" parent="1" edge="1" source="submit" target="calculate" value="Story Requested" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="flow2" parent="1" edge="1" source="calculate" target="result-body" value="Story Calculated" style="startArrow=oval;endArrow=block;"/>
         """)
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "mad-lib.drawio"
@@ -119,11 +124,13 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         form, modal = document["components"]
         submit = next(child for child in form["children"] if child["name"] == "Submit")
-        self.assertEqual(submit["events"], [{"target": "CalculateStoryAction"}])
+        self.assertEqual(submit["events"], [
+            {"name": "Story Requested", "target": "CalculateStoryAction"},
+        ])
         self.assertEqual(modal["id"], "ResultModal")
         self.assertEqual(document["actions"], [{
             "name": "Calculate story", "id": "CalculateStoryAction",
-            "events": [{"target": "ResultModal"}]
+            "events": [{"name": "Story Calculated", "target": "ResultModal"}]
         }])
         for component in [form, *form["children"], *modal["children"]]:
             self.assertNotIn("id", component)
@@ -136,10 +143,10 @@ class ConvertIfmlTests(unittest.TestCase):
           <mxCell id="c" parent="1" vertex="1" value="Same name 2" style="shape=hexagon;"/>
           <mxCell id="d" parent="1" vertex="1" value="Same name" style="shape=hexagon;"/>
           <mxCell id="e1" parent="1" edge="1" source="source" target="a" value="Click" style="startArrow=oval;endArrow=block;"/>
-          <mxCell id="e2" parent="1" edge="1" source="source" target="b" style="startArrow=oval;endArrow=block;"/>
-          <mxCell id="e3" parent="1" edge="1" source="source" target="c" style="startArrow=oval;endArrow=block;"/>
-          <mxCell id="e4" parent="1" edge="1" source="source" target="d" style="startArrow=oval;endArrow=block;"/>
-          <mxCell id="e5" parent="1" edge="1" source="source" target="a" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e2" parent="1" edge="1" source="source" target="b" value="Second Selected" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e3" parent="1" edge="1" source="source" target="c" value="Third Selected" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e4" parent="1" edge="1" source="source" target="d" value="Fourth Selected" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="e5" parent="1" edge="1" source="source" target="a" value="Selected Again" style="startArrow=oval;endArrow=block;"/>
           <mxCell id="e6" parent="1" edge="1" source="source" target="missing" style="startArrow=oval;endArrow=block;"/>
           <mxCell id="e7" parent="1" edge="1" source="source" target="source" style="dashed=1;endArrow=classic;"/>
         """)
@@ -153,8 +160,10 @@ class ConvertIfmlTests(unittest.TestCase):
                           "SameNameAction3"])
         self.assertEqual(document["components"][0]["events"], [
             {"name": "Click", "target": "SameNameAction"},
-            {"target": "SameNameAction2"}, {"target": "SameName2Action"},
-            {"target": "SameNameAction3"}, {"target": "SameNameAction"},
+            {"name": "Second Selected", "target": "SameNameAction2"},
+            {"name": "Third Selected", "target": "SameName2Action"},
+            {"name": "Fourth Selected", "target": "SameNameAction3"},
+            {"name": "Selected Again", "target": "SameNameAction"},
         ])
         self.assertNotIn("id", document["components"][0])
         self.assertEqual(len(omissions), 2)
@@ -166,7 +175,7 @@ class ConvertIfmlTests(unittest.TestCase):
           <mxCell id="0"/><mxCell id="1" parent="0"/>
           <mxCell id="source" parent="1" vertex="1" value="«Button» Go" style="shape=mxgraph.bpmn.task2;"/>
           <mxCell id="target" parent="1" vertex="1" value="Calculate story" style="shape=hexagon;"/>
-          <mxCell id="flow" parent="1" edge="1" source="source" target="target" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="flow" parent="1" edge="1" source="source" target="target" value="Story Calculated" style="startArrow=oval;endArrow=block;"/>
         </root></mxGraphModel>"""
         source = f"<mxfile><diagram>{page}</diagram><diagram>{page}</diagram></mxfile>"
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -198,9 +207,9 @@ class ConvertIfmlTests(unittest.TestCase):
           <mxCell id="typed" parent="1" vertex="1" value="«Alert Dialog» Greeting"/>
           <mxCell id="plain" parent="1" vertex="1" value="Dashboard" style="text;"/>
           <mxCell id="typed-flow" parent="1" edge="1" source="source" target="typed"
-            style="startArrow=oval;endArrow=block;"/>
+            value="Greeting Opened" style="startArrow=oval;endArrow=block;"/>
           <mxCell id="plain-flow" parent="1" edge="1" source="source" target="plain"
-            style="startArrow=oval;endArrow=block;"/>
+            value="Dashboard Opened" style="startArrow=oval;endArrow=block;"/>
         """)
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "diagram.drawio"
@@ -209,12 +218,33 @@ class ConvertIfmlTests(unittest.TestCase):
 
         document = yaml.safe_load(output)
         self.assertEqual(document["components"][0]["events"], [
-            {"target": "GreetingAlertDialog"},
-            {"target": "DashboardComponent"},
+            {"name": "Greeting Opened", "target": "GreetingAlertDialog"},
+            {"name": "Dashboard Opened", "target": "DashboardComponent"},
         ])
         self.assertEqual([item["id"] for item in document["components"][1:]],
                          ["GreetingAlertDialog", "DashboardComponent"])
         self.assertEqual(omissions, [])
+
+    def test_unlabeled_event_flow_aborts_with_component_name(self):
+        source = diagram("""
+          <mxCell id="source" parent="1" vertex="1" value="«Button» Go"
+            style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="target" parent="1" vertex="1" value="Calculate story" style="shape=hexagon;"/>
+          <mxCell id="flow" parent="1" edge="1" source="source" target="target"
+            style="startArrow=oval;endArrow=block;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            output_path = Path(temp_dir) / "output.yml"
+            path.write_text(source, encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(path), str(output_path)],
+                capture_output=True, text=True,
+            )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "ERROR: Event on component 'Go' has no name.")
+        self.assertFalse(output_path.exists())
 
     def test_required_properties_for_container_are_not_invented(self):
         source = diagram("""
@@ -222,7 +252,7 @@ class ConvertIfmlTests(unittest.TestCase):
           <mxCell id="header" parent="select" vertex="1" value="«Select» Choice"/>
           <mxCell id="body" parent="select" vertex="1" style="swimlane;"/>
           <mxCell id="child" parent="body" vertex="1" value="«Button» Go" style="shape=mxgraph.bpmn.task2;"/>
-          <mxCell id="flow" parent="1" edge="1" source="child" target="body" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="flow" parent="1" edge="1" source="child" target="body" value="Child Selected" style="startArrow=oval;endArrow=block;"/>
         """)
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "diagram.drawio"
