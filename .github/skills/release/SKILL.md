@@ -14,7 +14,7 @@ The published schema URL uses the release tag:
 
 `https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/<VERSION>/buildingblocks_schema.json`
 
-The script updates the `$id` in `buildingblocks_schema.json` and the schema URL and `buildingblocks:` value in every versioned example in `README.md` and `examples/`. It applies explicit property rename/remove entries in the current `## [Unreleased]` changelog section to the examples when needed, validates them, and renames the section to the release version and UTC date.
+The skill updates the `$id` in `buildingblocks_schema.json` and the schema URL and `buildingblocks:` value in every versioned example in `README.md` and `examples/`. It applies explicit property rename/remove entries in the current `## [Unreleased]` changelog section to the examples when needed, validates them, and renames the section to the release version and UTC date.
 
 After the script succeeds, complete the release automatically:
 
@@ -22,4 +22,4 @@ After the script succeeds, complete the release automatically:
 2. Review the script's changes and validation output. Commit the release changes on the current release branch with a message such as `Release X.Y.Z`, including the required Copilot co-author trailer when creating a commit.
 3. Create and push an annotated Git tag named `X.Y.Z` at the release commit, and push the release commit to `origin`.
 
-Do not create a GitHub release. The script only prepares and validates the release files; it does not create commits or tags. If a commit, push, or tag fails, report the exact incomplete step.
+Do not create a GitHub release.
