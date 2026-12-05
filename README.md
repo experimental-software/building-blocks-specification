@@ -6,7 +6,7 @@ The project complements workflows around the IFML standard and is not affiliated
 
 ## Usage
 
-Here is an example for the YAML builds that use the `buildingblocks` schema:
+Here is an example for YAML files that use the `buildingblocks` schema:
 
 ```yml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.4.0/buildingblocks_schema.json
