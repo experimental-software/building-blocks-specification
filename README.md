@@ -52,6 +52,7 @@ components:
 - https://github.com/gcsebas99/web-ui-component-spec-mcp
 - https://nathanacurtis.substack.com/p/spec-driven-ui-component-development
 - https://claritee.io
+- [Claude Artifacts](https://www.youtube.com/watch?v=CmSVWd0TV-g)
 
 ## References
 
