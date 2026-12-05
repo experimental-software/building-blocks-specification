@@ -1,6 +1,6 @@
 ---
 name: Release
-description: Use when asked to release the building blocks schema, including publishing a GitHub release with the schema asset.
+description: Use when asked to release the building blocks schema by preparing the release files and pushing a Git tag.
 ---
 
 # Release
@@ -18,9 +18,8 @@ The script updates the `$id` in `buildingblocks_schema.json` and the schema URL 
 
 After the script succeeds, complete the release automatically:
 
-1. Check that the version's Git tag and GitHub release do not already exist. Never overwrite an existing release or tag.
+1. Check that the version's Git tag does not already exist. Never overwrite an existing tag.
 2. Review the script's changes and validation output. Commit the release changes on the current release branch with a message such as `Release X.Y.Z`, including the required Copilot co-author trailer when creating a commit.
 3. Create and push an annotated Git tag named `X.Y.Z` at the release commit, and push the release commit to `origin`.
-4. Publish the GitHub release with `buildingblocks_schema.json` attached, for example with `gh release create X.Y.Z buildingblocks_schema.json --verify-tag --title "X.Y.Z" --generate-notes`.
 
-The script only prepares and validates the release files; it does not create commits, tags, or GitHub releases. If a commit, push, tag, or publication fails, report the exact incomplete step and do not claim the release was published.
+Do not create a GitHub release. The script only prepares and validates the release files; it does not create commits or tags. If a commit, push, or tag fails, report the exact incomplete step.
