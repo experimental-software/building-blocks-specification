@@ -56,9 +56,14 @@ class ConvertIfmlTests(unittest.TestCase):
             "schema": "https://example.com/schema.json",
             "version": "1.2.3",
             "title": "true",
-            "components": [{"type": "List", "name": "a: b", "children": [
-                {"name": "42"},
-            ]}],
+            "components": [
+                {"type": "List", "name": "a: b", "id": "ListComponent", "children": [
+                    {"name": "42"},
+                ]},
+                {"name": "Submit", "id": "SubmitButton", "events": [
+                    {"target": "SaveAction"},
+                ]},
+            ],
             "actions": [{"name": "off"}],
         })
         self.assertEqual(output, (
@@ -66,7 +71,10 @@ class ConvertIfmlTests(unittest.TestCase):
             "buildingblocks: 1.2.3\n"
             'info:\n  title: "true"\n'
             'components:\n  - type: List\n    name: "a: b"\n'
+            '    id: ListComponent\n'
             '    children:\n      - name: "42"\n'
+            '  - name: Submit\n    id: SubmitButton\n'
+            '    events:\n      - target: SaveAction\n'
             'actions:\n  - name: "off"\n'
         ))
 
