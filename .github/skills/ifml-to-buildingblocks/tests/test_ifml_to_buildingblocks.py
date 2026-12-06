@@ -360,6 +360,100 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertIn('name: Close', output)
         self.assertEqual(omissions, [])
 
+    def test_maps_rectangular_component_parts_inside_nested_view_component(self):
+        source = diagram("""
+          <mxCell id="outer" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="outer-header" parent="outer" vertex="1" value="«Foo» Bar"/>
+          <mxCell id="outer-icon" parent="outer-header" vertex="1" style="shape=component;"/>
+          <mxCell id="outer-body" parent="outer" vertex="1" style="swimlane;"/>
+          <mxCell id="inner" parent="outer-body" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="inner-header" parent="inner" vertex="1" value="Baz"/>
+          <mxCell id="inner-icon" parent="inner-header" vertex="1" style="shape=component;"/>
+          <mxCell id="inner-body" parent="inner" vertex="1" style="swimlane;"/>
+          <mxCell id="eggs" parent="inner-body" vertex="1"
+            style="rounded=0;whiteSpace=wrap;html=1;align=left;spacingLeft=7;"
+            value="&lt;div style=&quot;font-size: 11px;&quot;&gt;Eggs&lt;/div&gt;">
+            <mxGeometry y="60" x="20" as="geometry"/>
+          </mxCell>
+          <mxCell id="spam" parent="inner-body" vertex="1"
+            style="rounded=0;whiteSpace=wrap;html=1;align=left;spacingLeft=7;"
+            value="&lt;div style=&quot;font-size: 11px;&quot;&gt;Spam&lt;/div&gt;">
+            <mxGeometry y="10" x="20" as="geometry"/>
+          </mxCell>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            output_path = Path(temp_dir) / "output.yml"
+            path.write_text(source, encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(path), str(output_path)],
+                capture_output=True, text=True, check=True,
+            )
+            output = output_path.read_text(encoding="utf-8")
+
+        schema = json.loads(convert_ifml.SCHEMA.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator(schema).validate(yaml.safe_load(output))
+        self.assertEqual(output, (
+            f"# yaml-language-server: $schema={schema['$id']}\n"
+            f"buildingblocks: {convert_ifml._read_schema_info()[0]}\n"
+            "info:\n  title: Bar\n"
+            "components:\n  - type: Foo\n    name: Bar\n"
+            "    children:\n      - name: Baz\n"
+            "        children:\n          - name: Spam\n          - name: Eggs\n"
+        ))
+        self.assertEqual(result.stderr, "")
+
+    def test_component_parts_support_flows_and_preserve_ambiguous_omissions(self):
+        source = diagram("""
+          <mxCell id="container" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="header" parent="container" vertex="1" value="View"/>
+          <mxCell id="body" parent="container" vertex="1" style="swimlane;"/>
+          <mxCell id="part" parent="body" vertex="1" value="Spam"
+            style="rounded=0;whiteSpace=wrap;html=1;"/>
+          <mxCell id="binding" parent="body" vertex="1" value="«DataBinding» Items"
+            style="rounded=0;whiteSpace=wrap;html=1;"/>
+          <mxCell id="label" parent="body" vertex="1" value="Ambiguous"
+            style="html=1;"/>
+          <mxCell id="outside" parent="1" vertex="1" value="Outside"
+            style="rounded=0;whiteSpace=wrap;html=1;"/>
+          <mxCell id="flow" parent="1" edge="1" source="header" target="part"
+            value="Selected" style="startArrow=oval;endArrow=block;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+
+        self.assertEqual(yaml.safe_load(output)["components"], [{
+            "name": "View",
+            "children": [{"name": "Spam", "id": "SpamComponent"}],
+            "events": [{"name": "Selected", "target": "SpamComponent"}],
+        }])
+        self.assertEqual([item["cell"] for item in omissions], ["binding", "label", "outside"])
+
+    def test_component_parts_in_leaf_container_are_promoted(self):
+        source = diagram("""
+          <mxCell id="outer" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="outer-header" parent="outer" vertex="1" value="View"/>
+          <mxCell id="outer-body" parent="outer" vertex="1" style="swimlane;"/>
+          <mxCell id="leaf" parent="outer-body" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="leaf-header" parent="leaf" vertex="1" value="«Button» Button"/>
+          <mxCell id="leaf-body" parent="leaf" vertex="1" style="swimlane;"/>
+          <mxCell id="part" parent="leaf-body" vertex="1" value="Part"
+            style="rounded=0;whiteSpace=wrap;html=1;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+
+        self.assertEqual(yaml.safe_load(output)["components"], [{
+            "name": "View",
+            "children": [{"type": "Button", "name": "Button"}, {"name": "Part"}],
+        }])
+        self.assertEqual(len(omissions), 1)
+        self.assertIn("promoted", omissions[0]["reason"])
+
     def test_maps_actions_and_reports_unrepresentable_elements(self):
         source = diagram("""
           <mxCell id="20" parent="1" vertex="1" value="Send"

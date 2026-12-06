@@ -390,6 +390,9 @@ def _convert_model(
         value = cell.get("value", "")
         text = _plain_text(value)
         stereotype, name = _label(value)
+        parent_container_id = _nearest_container(
+            cell.get("parent", ""), body_to_container, cells_by_id, container_ids
+        )
         if shape == "component" or "swimlane" in style or style.get("edgeLabel") == "1":
             consumed.add(cell_id)
             continue
@@ -437,6 +440,13 @@ def _convert_model(
                     continue
             elif shape == "text" and text:
                 name = text
+            elif (
+                text
+                and parent_container_id is not None
+                and style.get("rounded") == "0"
+                and style.get("whiteSpace") == "wrap"
+            ):
+                name = text
             elif stereotype is None and text:
                 omissions.append(_report(cell_id, text, "IFML component part or label has no schema mapping."))
                 continue
@@ -447,9 +457,6 @@ def _convert_model(
         if not name:
             omissions.append(_report(cell_id, text, "Component name could not be inferred."))
             continue
-        parent_container_id = _nearest_container(
-            cell.get("parent", ""), body_to_container, cells_by_id, container_ids
-        )
         component = Component(
             cell_id=cell_id,
             type=component_type,
