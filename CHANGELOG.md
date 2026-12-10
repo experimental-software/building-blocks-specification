@@ -14,6 +14,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - **BREAKING:** Require the name property for events.
 
+### Added
+
+- Optional root types property for custom component types.
+
 ## [0.4.0] - 2026-12-04
 
 ### Changed
