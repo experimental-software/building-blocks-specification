@@ -38,6 +38,13 @@
         "$ref": "#/$defs/component"
       }
     },
+    "types": {
+      "type": "array",
+      "description": "Structural details for custom component types.",
+      "items": {
+        "$ref": "#/$defs/component"
+      }
+    },
     "actions": {
       "type": "array",
       "description": "Top-level actions.",
