@@ -9,8 +9,8 @@ The project complements workflows around the IFML standard and is not affiliated
 Here is an example for YAML files that use the `buildingblocks` schema:
 
 ```yml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.4.0/buildingblocks_schema.json
-buildingblocks: 0.4.0
+# yaml-language-server: $schema=https://raw.githubusercontent.com/experimental-software/building-blocks-specification/refs/tags/0.5.0/buildingblocks_schema.json
+buildingblocks: 0.5.0
 info:
   title: Product Catalog UI Specification
 components:
