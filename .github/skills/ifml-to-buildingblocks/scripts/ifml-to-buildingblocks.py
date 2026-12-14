@@ -460,18 +460,23 @@ def _convert_model(
         target = nodes_by_id.get(cell.get("target", ""))
         if style.get("startArrow") != "oval" or style.get("endArrow") != "block":
             omissions.append(_report(cell_id, label, "IFML flow/relationship is not a supported event flow."))
-        elif source is None or target is None:
+        elif target is None or (source is None and cell.get("source")):
             omissions.append(_report(cell_id, label, "Event flow source or target could not be resolved."))
         else:
             if not label:
-                raise ValueError(f"Event on component '{source.name}' has no name.")
-            if target.id is None:
-                if isinstance(target, Action):
-                    suffix = "Action"
-                else:
-                    suffix = _type_id_suffix(target.type) if target.type else "Component"
-                target.id = _target_id(target.name, suffix, used_ids)
-            source.events.append({"name": label, "target": target.id})
+                event_owner = source or target
+                owner_type = "action" if isinstance(event_owner, Action) else "component"
+                raise ValueError(f"Event on {owner_type} '{event_owner.name}' has no name.")
+            if source is None:
+                target.events.append({"name": label})
+            else:
+                if target.id is None:
+                    if isinstance(target, Action):
+                        suffix = "Action"
+                    else:
+                        suffix = _type_id_suffix(target.type) if target.type else "Component"
+                    target.id = _target_id(target.name, suffix, used_ids)
+                source.events.append({"name": label, "target": target.id})
 
     for component in components_by_id.values():
         if component.parent_container_id:
@@ -537,7 +542,8 @@ def _emit_yaml(document: dict) -> str:
             lines.append(" " * indent + "events:")
             for event in node["events"]:
                 lines.append(" " * (indent + 2) + f"- name: {_yaml_scalar(event['name'])}")
-                lines.append(" " * (indent + 4) + f"target: {_yaml_scalar(event['target'])}")
+                if event.get("target"):
+                    lines.append(" " * (indent + 4) + f"target: {_yaml_scalar(event['target'])}")
 
     for component in document["components"]:
         emit_component(component, 2)

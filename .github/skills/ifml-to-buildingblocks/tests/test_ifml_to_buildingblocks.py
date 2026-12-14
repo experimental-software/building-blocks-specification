@@ -170,6 +170,40 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertIn("could not be resolved", omissions[0]["reason"])
         self.assertIn("not a supported event flow", omissions[1]["reason"])
 
+    def test_source_less_events_are_attached_to_the_target(self):
+        source = diagram("""
+          <mxCell id="component" parent="1" vertex="1" value="«Button» Start"
+            style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="action" parent="1" vertex="1" value="Load user settings"
+            style="shape=hexagon;"/>
+          <mxCell id="component-flow" parent="1" edge="1" target="component"
+            style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="component-flow-label" parent="component-flow" vertex="1"
+            value="app started" style="edgeLabel=1;"/>
+          <mxCell id="action-flow" parent="1" edge="1" target="action"
+            value="settings requested" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="unresolved-source-flow" parent="1" edge="1" source="missing"
+            target="action" value="unknown source" style="startArrow=oval;endArrow=block;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "diagram.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+
+        document = yaml.safe_load(output)
+        self.assertEqual(document["components"], [{
+            "type": "Button",
+            "name": "Start",
+            "events": [{"name": "app started"}],
+        }])
+        self.assertEqual(document["actions"], [{
+            "name": "Load user settings",
+            "events": [{"name": "settings requested"}],
+        }])
+        self.assertEqual([item["cell"] for item in omissions], [
+            "unresolved-source-flow",
+        ])
+
     def test_target_ids_are_unique_across_diagram_pages(self):
         page = """<mxGraphModel><root>
           <mxCell id="0"/><mxCell id="1" parent="0"/>
