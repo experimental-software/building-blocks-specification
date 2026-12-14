@@ -319,6 +319,15 @@ def _convert_model(
 ) -> tuple[list[Component], list[Action], list[dict[str, str]]]:
     cells, children = _diagram_cells(model)
     cells_by_id = {cell.get("id", ""): cell for cell in cells}
+    event_endpoint_ids = {
+        endpoint
+        for cell in cells
+        if cell.get("edge") == "1"
+        and _style(cell).get("startArrow") == "oval"
+        and _style(cell).get("endArrow") == "block"
+        for endpoint in (cell.get("source", ""), cell.get("target", ""))
+        if endpoint
+    }
     components_by_id: dict[str, Component] = {}
     actions: list[Action] = []
     nodes_by_id: dict[str, Component | Action] = {}
@@ -417,7 +426,10 @@ def _convert_model(
         component_type: str | None = None
         if shape == "mxgraph.bpmn.task2":
             component_type = stereotype
-            if component_type in REQUIRED_PROPERTY_TYPES:
+            if (
+                component_type in REQUIRED_PROPERTY_TYPES
+                and cell_id not in event_endpoint_ids
+            ):
                 omissions.append(_report(
                     cell_id, text,
                     f"{component_type} requires schema properties that cannot be inferred from this diagram.",

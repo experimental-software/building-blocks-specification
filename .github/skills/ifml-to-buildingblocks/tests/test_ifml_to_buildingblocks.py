@@ -135,6 +135,56 @@ class ConvertIfmlTests(unittest.TestCase):
         for component in [form, *form["children"], *modal["children"]]:
             self.assertNotIn("id", component)
 
+    def test_select_components_with_event_flows_are_resolved(self):
+        source = diagram("""
+          <mxCell id="example" parent="1" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="example-header" parent="example" vertex="1" value="Example"/>
+          <mxCell id="example-body" parent="example" vertex="1" style="swimlane;"/>
+          <mxCell id="settings" parent="example-body" vertex="1" style="childLayout=stackLayout;"/>
+          <mxCell id="settings-header" parent="settings" vertex="1" value="«Page» Settings"/>
+          <mxCell id="settings-body" parent="settings" vertex="1" style="swimlane;"/>
+          <mxCell id="language" parent="settings-body" vertex="1"
+            value="&lt;div&gt;«Select»&lt;/div&gt;&lt;span&gt;Primary language&lt;/span&gt;"
+            style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="date-format" parent="settings-body" vertex="1"
+            value="&lt;div&gt;«Select»&lt;/div&gt;&lt;span&gt;Date format&lt;/span&gt;"
+            style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="update-settings" parent="1" vertex="1" value="Update user settings"
+            style="shape=hexagon;"/>
+          <mxCell id="language-flow" parent="1" edge="1" source="language"
+            target="update-settings" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="language-label" parent="language-flow" vertex="1" value="selected"
+            style="edgeLabel;"/>
+          <mxCell id="date-format-flow" parent="1" edge="1" source="date-format"
+            target="update-settings" style="startArrow=oval;endArrow=block;"/>
+          <mxCell id="date-format-label" parent="date-format-flow" vertex="1" value="selected"
+            style="edgeLabel;"/>
+        """)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "settings.drawio"
+            path.write_text(source, encoding="utf-8")
+            output, omissions = self.convert_and_validate(path)
+
+        document = yaml.safe_load(output)
+        settings = document["components"][0]["children"][0]
+        self.assertEqual(settings["children"], [
+            {
+                "type": "Select",
+                "name": "Primary language",
+                "events": [{"name": "selected", "target": "UpdateUserSettingsAction"}],
+            },
+            {
+                "type": "Select",
+                "name": "Date format",
+                "events": [{"name": "selected", "target": "UpdateUserSettingsAction"}],
+            },
+        ])
+        self.assertEqual(document["actions"], [{
+            "name": "Update user settings",
+            "id": "UpdateUserSettingsAction",
+        }])
+        self.assertEqual(omissions, [])
+
     def test_unique_target_ids_and_unresolved_or_unsupported_flows(self):
         source = diagram("""
           <mxCell id="source" parent="1" vertex="1" value="«Button» Go" style="shape=mxgraph.bpmn.task2;"/>
