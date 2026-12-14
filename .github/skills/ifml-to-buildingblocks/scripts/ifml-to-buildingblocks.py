@@ -33,8 +33,6 @@ YAML_EXAMPLE_RE = re.compile(
     r"^```(?:yaml|yml)[ \t]*\r?\n([\s\S]*?)^```[ \t]*$", re.MULTILINE
 )
 STEREOTYPE_RE = re.compile(r"«([^»]+)»")
-REQUIRED_PROPERTY_TYPES = {"Select", "List", "RadioGroup", "SplitButton"}
-LEAF_COMPONENT_TYPES = {"Text", "Input", "Button", *REQUIRED_PROPERTY_TYPES}
 COMPONENT_PART_STEREOTYPES = {
     "ActivationExpression",
     "DataBinding",
@@ -343,13 +341,6 @@ def _convert_model(
                                      "View container requires a non-empty name."))
             consumed.update({cell_id, header.get("id", ""), body.get("id", "")})
             continue
-        if component_type in REQUIRED_PROPERTY_TYPES:
-            omissions.append(_report(
-                cell_id, name,
-                f"{component_type} requires schema properties that cannot be inferred from this diagram.",
-            ))
-            consumed.update({cell_id, header.get("id", ""), body.get("id", "")})
-            continue
         component = Component(
             cell_id=cell_id,
             type=component_type,
@@ -417,12 +408,6 @@ def _convert_model(
         component_type: str | None = None
         if shape == "mxgraph.bpmn.task2":
             component_type = stereotype
-            if component_type in REQUIRED_PROPERTY_TYPES:
-                omissions.append(_report(
-                    cell_id, text,
-                    f"{component_type} requires schema properties that cannot be inferred from this diagram.",
-                ))
-                continue
         elif shape in {"text", ""}:
             if stereotype:
                 if stereotype in COMPONENT_PART_STEREOTYPES:
@@ -432,12 +417,6 @@ def _convert_model(
                     ))
                     continue
                 component_type = stereotype
-                if component_type in REQUIRED_PROPERTY_TYPES:
-                    omissions.append(_report(
-                        cell_id, text,
-                        f"{component_type} requires schema properties that cannot be inferred from this diagram.",
-                    ))
-                    continue
             elif shape == "text" and text:
                 name = text
             elif (
@@ -493,22 +472,6 @@ def _convert_model(
                     suffix = _type_id_suffix(target.type) if target.type else "Component"
                 target.id = _target_id(target.name, suffix, used_ids)
             source.events.append({"name": label, "target": target.id})
-
-    for component in components_by_id.values():
-        if component.is_container and component.type in LEAF_COMPONENT_TYPES:
-            nested = [
-                child for child in components_by_id.values()
-                if child.parent_container_id == component.cell_id
-            ]
-            if nested:
-                omissions.append(_report(
-                    component.cell_id,
-                    component.name,
-                    f"Schema component type '{component.type}' cannot contain child components; "
-                    "nested elements were promoted to the enclosing container.",
-                ))
-                for child in nested:
-                    child.parent_container_id = component.parent_container_id
 
     for component in components_by_id.values():
         if component.parent_container_id:

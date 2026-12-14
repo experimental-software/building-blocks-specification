@@ -246,7 +246,7 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertEqual(result.stderr.strip(), "ERROR: Event on component 'Go' has no name.")
         self.assertFalse(output_path.exists())
 
-    def test_required_properties_for_container_are_not_invented(self):
+    def test_typed_container_preserves_children_and_event_targets(self):
         source = diagram("""
           <mxCell id="select" parent="1" vertex="1" style="childLayout=stackLayout;"/>
           <mxCell id="header" parent="select" vertex="1" value="«Select» Choice"/>
@@ -258,10 +258,15 @@ class ConvertIfmlTests(unittest.TestCase):
             path = Path(temp_dir) / "diagram.drawio"
             path.write_text(source, encoding="utf-8")
             output, omissions = self.convert_and_validate(path)
-        self.assertEqual(yaml.safe_load(output)["components"], [{"type": "Button", "name": "Go"}])
-        self.assertEqual(len(omissions), 2)
-        self.assertIn("requires schema properties", omissions[0]["reason"])
-        self.assertIn("could not be resolved", omissions[1]["reason"])
+        self.assertEqual(yaml.safe_load(output)["components"], [{
+            "type": "Select", "name": "Choice", "id": "ChoiceSelect",
+            "children": [{
+                "type": "Button", "name": "Go",
+                "events": [{"name": "Child Selected", "target": "ChoiceSelect"}],
+            }],
+        }])
+        self.assertEqual(omissions, [])
+
     def test_schema_version_and_directive_follow_schema_id(self):
         tagged_url = "https://example.com/refs/tags/1.2.3/buildingblocks_schema.json"
         snapshot_url = "https://example.com/refs/heads/main/buildingblocks_schema.json"
@@ -431,7 +436,7 @@ class ConvertIfmlTests(unittest.TestCase):
         }])
         self.assertEqual([item["cell"] for item in omissions], ["binding", "label", "outside"])
 
-    def test_component_parts_in_leaf_container_are_promoted(self):
+    def test_component_parts_remain_in_typed_container(self):
         source = diagram("""
           <mxCell id="outer" parent="1" vertex="1" style="childLayout=stackLayout;"/>
           <mxCell id="outer-header" parent="outer" vertex="1" value="View"/>
@@ -449,10 +454,11 @@ class ConvertIfmlTests(unittest.TestCase):
 
         self.assertEqual(yaml.safe_load(output)["components"], [{
             "name": "View",
-            "children": [{"type": "Button", "name": "Button"}, {"name": "Part"}],
+            "children": [{
+                "type": "Button", "name": "Button", "children": [{"name": "Part"}],
+            }],
         }])
-        self.assertEqual(len(omissions), 1)
-        self.assertIn("promoted", omissions[0]["reason"])
+        self.assertEqual(omissions, [])
 
     def test_maps_actions_and_reports_unrepresentable_elements(self):
         source = diagram("""
@@ -482,13 +488,15 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertTrue(any("event" in item["reason"] for item in omissions))
         self.assertTrue(any("flow/relationship" in item["reason"] for item in omissions))
 
-    def test_omits_nameless_components_and_types_with_required_properties(self):
+    def test_omits_nameless_components_but_preserves_types(self):
         source = diagram("""
           <mxCell id="30" parent="1" vertex="1" value="Unknown"
             style="shape=mxgraph.bpmn.task2;"/>
           <mxCell id="31" parent="1" vertex="1" value="«SplitButton» Choose"
             style="shape=mxgraph.bpmn.task2;"/>
           <mxCell id="32" parent="1" vertex="1" value="«Button»"
+            style="shape=mxgraph.bpmn.task2;"/>
+          <mxCell id="33" parent="1" vertex="1" value="«RadioGroup» Options"
             style="shape=mxgraph.bpmn.task2;"/>
         """)
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -497,10 +505,10 @@ class ConvertIfmlTests(unittest.TestCase):
             output, omissions = self.convert_and_validate(path)
 
         self.assertIn('components:\n  - name: Unknown\n', output)
-        self.assertNotIn("Choose", output)
-        self.assertNotIn('Button', output)
-        self.assertEqual(len(omissions), 2)
-        self.assertTrue(any("schema properties" in item["reason"] for item in omissions))
+        self.assertIn('type: SplitButton\n    name: Choose', output)
+        self.assertIn('type: RadioGroup\n    name: Options', output)
+        self.assertNotIn('type: Button\n', output)
+        self.assertEqual(len(omissions), 1)
         self.assertTrue(any("name could not be inferred" in item["reason"] for item in omissions))
 
     def test_maps_module_text_and_list_components(self):
@@ -523,9 +531,8 @@ class ConvertIfmlTests(unittest.TestCase):
         self.assertIn('- name: PreferenceSetter', output)
         self.assertNotIn('type: Text', output)
         self.assertIn('- name: Text', output)
-        self.assertNotIn('name: MessageList', output)
-        self.assertEqual(len(omissions), 1)
-        self.assertIn("requires schema properties", omissions[0]["reason"])
+        self.assertIn('type: List\n        name: MessageList', output)
+        self.assertEqual(omissions, [])
 
     def test_preserves_explicit_container_stereotypes(self):
         source = diagram("""
