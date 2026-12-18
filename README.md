@@ -49,6 +49,7 @@ components:
 
 ## Alternatives
 
+- [Using use cases as specification format](https://lnkd.in/p/d96kjzXc)
 - https://github.com/gcsebas99/web-ui-component-spec-mcp
 - https://nathanacurtis.substack.com/p/spec-driven-ui-component-development
 - https://claritee.io
